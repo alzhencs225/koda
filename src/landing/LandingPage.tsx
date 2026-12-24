@@ -12,7 +12,7 @@ import RulesDemo from './RulesDemo'
 import TradeStory from './TradeStory'
 
 const PROMISE =
-  'nobody can watch every trader all day. koda keeps an eye on the ones you pick, copies the moves you would want, and tells you why it skipped the rest.'
+  'i cannot watch traders all day, so i built something that can. koda follows ones that you pick, copies all the moves that pass your rules, and tells you why it skipped the rest.'
 
 const MODES: {
   mode: Mode
@@ -39,6 +39,16 @@ const MODES: {
 ]
 
 const QUESTIONS = [
+  {
+    question: 'who made koda?',
+    answer:
+      'my name is alex, i am a student and solo developer who is learning crypto myself. this project is imperfect; this is fully open source and you can remix it for yourself, with attribution to me.',
+  },
+  {
+    question: 'will koda ever trade with real money?',
+    answer:
+    'yes, however not anytime soon in the foreseeable future. i cannot set up trading wallets and a whole trading platform while i am still learning. for now, you can seamlessly click the jupiter link on each trade to make it yourself.'
+  },
   {
     question: 'does koda trade with my real money?',
     answer:
@@ -118,7 +128,7 @@ function LandingPage() {
             <a className="button primary large" href="#/app">
               start copying
             </a>
-            <p className="hero-note">free, open source, no sign-up.</p>
+            <p className="hero-note">free, open source, no account needed.</p>
           </div>
         </section>
 
@@ -135,7 +145,7 @@ function LandingPage() {
         <TradeStory />
 
         <section className="band demo-band">
-          <h2 className="rise">this is it, running right now.</h2>
+          <h2 className="rise">watch it work, right here.</h2>
           <p className="lead rise">
             the same autopilot as in the app, copying four made-up traders in a
             made-up market.
