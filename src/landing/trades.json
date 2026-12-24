@@ -1,0 +1,256 @@
+{
+  "winners": [
+    {
+      "symbol": "goat",
+      "mint": "6bctRewKLjwwx8GqeRB1iywLgQz2HZGVjKKMNouZpump",
+      "paidUsd": 32,
+      "returnedUsd": 599,
+      "heldMinutes": 1143,
+      "soldAt": "2026-12-24T14:01:48.000Z",
+      "buy": "Gx1j7HYg7vtVjQKNip1wGYz4g46A7UCNqU8fgvvwhcdqHBonJfS6stAqYVXyPGyXLAFrLsyTVgudZbQtJ9K2ekL",
+      "sell": "4pikGCuhFYtNtbxbFpkAetPCQbUi1LizHyXqQbCs9hFXZU9sy86zd8XEbEkoKeieGPP9qqtdnajmuJU9umkom6Mp"
+    },
+    {
+      "symbol": "gpro",
+      "mint": "BKXtSJWJk8s6DGEv71a3HohqHMhzn1iXLAzxMm6ZXjmy",
+      "paidUsd": 327,
+      "returnedUsd": 2091,
+      "heldMinutes": 13,
+      "soldAt": "2026-12-23T20:50:34.000Z",
+      "buy": "2NwA7simfSSofELctRiyyHqpzhPkh5eGt47PtA2ZxKswJsyTnFDdrqZwSYqNgvAnnxMdBrmeNsHFDcZPRrR5iBSG",
+      "sell": "64f8Rn89wwEmXhDBQ6FSSRmvY9eSM7vnqLYEXBw34LjNuc4UZBjzC3sK22g8krqo2wu3QfZ96KYZt87HrQxezRkG"
+    },
+    {
+      "symbol": "singularity",
+      "mint": "92qcsw2SDMN46NSgojZgNQTh6aySkwWUjZzu6NDkTwYh",
+      "paidUsd": 119,
+      "returnedUsd": 663,
+      "heldMinutes": 31,
+      "soldAt": "2026-12-23T22:54:35.000Z",
+      "buy": "24UdrXUG4saVfHzefyE5rDGM6YUDjWfGAFhi435zRZBnSJkQaamoVWTKxoPNa4ZwDNGKXThxkGxSjGwYCWK4KscF",
+      "sell": "2GQv2xEhaQdVYUPBvAKHpzsyB9GQjMxQJaYsoDKs8QtY5PfcYVbD7mxCHfohtqRJ9ggHKCo196QX1tuLvC2rt8co"
+    },
+    {
+      "symbol": "zect",
+      "mint": "699K4kfFvvbn3yFgEt8UgXLBRrvqT2udut1JLCcKpump",
+      "paidUsd": 61,
+      "returnedUsd": 287,
+      "heldMinutes": 480,
+      "soldAt": "2026-12-24T18:45:58.000Z",
+      "buy": "28SJ55jfjGEnhGjYf35kFBcMPUB6cbyZBgaaFUNGJZYc1mHQwrEDAvYLf3YsuijbaL6uyqZUfKpvAPdzGfDZCvdw",
+      "sell": "4jEgDqjhYMtApkiGpWjPt1EEy94mizdVfh83AoXdHeNathTKZTFJ6rvVLUNnYTKGQtvBjFvmSizgqxQSSD66tFd5"
+    },
+    {
+      "symbol": "km",
+      "mint": "FThrNpdic79XRV6i9aCWQ2UTp7oRQuCXAgUWtZR2cs42",
+      "paidUsd": 252,
+      "returnedUsd": 692,
+      "heldMinutes": 1210,
+      "soldAt": "2026-12-24T16:26:19.000Z",
+      "buy": "2UmHt5NfAg2UmemNpsFaKe2yMDe82WhRAnN5nRbsCtgCT5jub3aUtnFz5R8k82uz4DYx3wGEebaNoN6nrfZ6j9ca",
+      "sell": "3c7ByekUP2N7F8rueKcGxTZDjawsU6wgUMSgpc4QwyKtrGgZUHYc53aDLM5YWbs27y3CjziXNEgaaiU8zyu8mdCd"
+    },
+    {
+      "symbol": "oblit",
+      "mint": "6tnF34oy1V414TLG5ESR7k1JpfVVgtUe2BgCVFh2rKgR",
+      "paidUsd": 151,
+      "returnedUsd": 350,
+      "heldMinutes": 418,
+      "soldAt": "2026-12-24T16:14:08.000Z",
+      "buy": "3cPfQ1Ef2CbBrYw87h88dQYHnUjzEtocPQwgExjDYZ8yoPXg85wzzjvdTdvucdqfvUdQSaLEbEEEeesA4kk9gLtV",
+      "sell": "5NdF8VsveGuzqF8te9Z1qe4cyS8hD896sMJV2hMPGepn43Ep2K6Yjc9ESswsxh4S4rK84jxbeGvAcDfEFeWtpZRo"
+    }
+  ],
+  "sample": [
+    {
+      "symbol": "zect",
+      "mint": "699K4kfFvvbn3yFgEt8UgXLBRrvqT2udut1JLCcKpump",
+      "paidUsd": 94,
+      "returnedUsd": 147,
+      "heldMinutes": 540,
+      "soldAt": "2026-12-24T19:37:39.000Z",
+      "buy": "2CD9r3N8LEsVdkxrof9zHw92Hi19m6Jq44yJCaoVKP8KkDGhTPrH1pYr5auKKbrvqyJNLXN6L7Ge3WDxRMDqZNMC",
+      "sell": "3DBU6esBD7crxJynFG33BjqDMap9RzjRyBsdJn5fkVZobkjhf2ox6oR7LrKZ4RJntcPUf9XFoJFevf9NkJ2cyXa4"
+    },
+    {
+      "symbol": "hash",
+      "mint": "AX8VQw8J79WY8pE3simGpCS1AddJ7qcDggwQn1jj5qNi",
+      "paidUsd": 204,
+      "returnedUsd": 258,
+      "heldMinutes": 26,
+      "soldAt": "2026-12-24T19:46:24.000Z",
+      "buy": "4n1wDcTh61E427bjXfztsSEqvmBUPFGELCGgtBYdUsBjnHB9D1QavJ9jgNrHiQPD9k6mQYMq9fGR9krt1MxRGiY8",
+      "sell": "3r81t6HPrN5mrjyPouwBugYUd1YnJzQbBmijLe2dhXbFadNKMGkuJyVrKZ9xtdBEQ1ca4umtcFt9BNiCKaamLAcw"
+    },
+    {
+      "symbol": "atlascab",
+      "mint": "5kZ4YKoQpx2pwksMS4u5LNv2Qr6AA6caZuTPJCX4moon",
+      "paidUsd": 114,
+      "returnedUsd": 139,
+      "heldMinutes": 1,
+      "soldAt": "2026-12-24T19:35:14.000Z",
+      "buy": "5UrHCNu8XnC6yiJjViKx43insxr1xUg7jaWFhNx9TCcSQbgopGbxV6kKM3a6J8krjyaM2M8Hy2pgU2pF5WBdvKLj",
+      "sell": "3gWPkrcGEPdxfQ8grTZXTbzDWnoX4NuMEKGpLjy2EbBKMQMsTk74whhAYrDJeWs1sLBchciHFeY9ePgFL61v4ZXp"
+    },
+    {
+      "symbol": "apewire",
+      "mint": "4Ry24RzachBnmC1U3qh4Z5pEmkfqrDRo9STT6WKapump",
+      "paidUsd": 180,
+      "returnedUsd": 192,
+      "heldMinutes": 15,
+      "soldAt": "2026-12-24T19:35:13.000Z",
+      "buy": "39ecR4UqSTSiWdco1K9TXbD6DdrtzM22qNrhLACeoRWp9RkR6zUw3sj73jrTCrGQD1ajT8Z8yaDHxz7cZ63ZE2sC",
+      "sell": "4PG2KKLjE3DETNQAyuG6hts4mPdsXo13cpTgwpYnEX4rVYaYu9CnEVW3tumMdHmob2fEmFykyHMqtarVqMhmN2g5"
+    },
+    {
+      "symbol": "apewire",
+      "mint": "9UqE1wQsr7Kfi8UweqDVqmDBiAcyj3Kz5uCYnKQ37vGE",
+      "paidUsd": 79,
+      "returnedUsd": 83,
+      "heldMinutes": 0,
+      "soldAt": "2026-12-24T19:35:14.000Z",
+      "buy": "2XLsB1VVmdqXzmWzYnwafBMyJMB8dNopsNoHfP9U2ypP1KeTgCxQAfjLj4KevtJ7kF7PTBdHcwPPHt5fTRidrMfM",
+      "sell": "4WhstCxAFzq6bnr35CtzEtRABke47HFwtXCyhr1UZPKtH7EkCPWjw3vQfmTgqRx3tg8mjii2so8xZVfcPjb1AxhH"
+    },
+    {
+      "symbol": "bells",
+      "mint": "3QZLckmhfLMqWVFBfmTp8qJbL687rEEte6yum2j7QCob",
+      "paidUsd": 206,
+      "returnedUsd": 216,
+      "heldMinutes": 7,
+      "soldAt": "2026-12-24T19:37:38.000Z",
+      "buy": "43khjnQjzygbhMBbM6rY2yiKruw65pPLEHNyguXrripPQ1mhFCns3LhnueVpFR32Y1F1G113Q75c1Wmg5WFDfPdR",
+      "sell": "4NwudhFkakyaGQY2GoW1HR5e6JPAXomGWTCNg26j4sPy2mc2Pp8qvV75fSkn9aiYwU1QGFpZMgYYjCkYsGiD3jp9"
+    },
+    {
+      "symbol": "zect",
+      "mint": "31gY7pAy1fmGJ9RW3okqBYBmRmr9AaRERXfU1BDcsGuz",
+      "paidUsd": 621,
+      "returnedUsd": 636,
+      "heldMinutes": 16,
+      "soldAt": "2026-12-24T19:46:21.000Z",
+      "buy": "5SgJbtNxbUEwKkXyfMZFrm4AAXpnCF4s9DGq6eNxgdwaP6jyeLNmRpSFtWQ2YNoNVVZLRaebSb5cnBKdNtWZB95G",
+      "sell": "2Ja5X6JWYxjdca5rYU2ecuoubpyWV3riCAH6zikNcboBJkcKBxmSpXcHoucCNBjkHsAYf3eQAWofWVzHWYaUPYMi"
+    },
+    {
+      "symbol": "ozempic",
+      "mint": "EpZ8YCF9rhQKayPDG1hZ8DsnZHr2KnSqKFy529fMZEUC",
+      "paidUsd": 1226,
+      "returnedUsd": 1247,
+      "heldMinutes": 0,
+      "soldAt": "2026-12-24T19:37:41.000Z",
+      "buy": "5TRoBfUrRXkVpVSmvT2gWUbEo4Z5eSkQrEFBXtWejjQZ31FZcpiWbhw6bhtDLAU85MBRNYc83CdqWhzf6925o45f",
+      "sell": "4875FNwECT6VuVk9Bhh7UNxtzkgu7fiNYNQiMaKnns2fFquMbmvvqJnUceapKqBTwiAGLQBaFBEff7PRgdnoY69k"
+    },
+    {
+      "symbol": "santahat",
+      "mint": "4it4auVMDWy5Bf4VhvYPhfV4LERvei5sTmyeKm5fj1Ru",
+      "paidUsd": 1466,
+      "returnedUsd": 1392,
+      "heldMinutes": 1583,
+      "soldAt": "2026-12-24T19:47:05.000Z",
+      "buy": "63pTAeJtXw53LbpqfVmFppoLF4upZc6uGD31koRwe5nz71aTCZyNr1StFMZJvPYzZmWaoySC3kp9m1Rz73Afn9Qc",
+      "sell": "3gJfsdwzaJwAcwyJHgdrzHaz1rrdzUjt89S4gmapb8Hmk9bEHSw2nHQTEFvzA4wjNTpNVJKGCFDJJmowc5uvosea"
+    },
+    {
+      "symbol": "santahat",
+      "mint": "4it4auVMDWy5Bf4VhvYPhfV4LERvei5sTmyeKm5fj1Ru",
+      "paidUsd": 1167,
+      "returnedUsd": 1107,
+      "heldMinutes": 1582,
+      "soldAt": "2026-12-24T19:46:40.000Z",
+      "buy": "63pTAeJtXw53LbpqfVmFppoLF4upZc6uGD31koRwe5nz71aTCZyNr1StFMZJvPYzZmWaoySC3kp9m1Rz73Afn9Qc",
+      "sell": "3dTaeRfmBeCTkTknUEHgD4ruCENbwHBt84MGy9kqWdtoiZimkaUhjhiJEy62j63MSK2HNMc1bFxTogcvNE76VDKD"
+    },
+    {
+      "symbol": "mers",
+      "mint": "G4EejAoQc79DnLuhNK36a3eBbgM1ugprqfPC42sxpump",
+      "paidUsd": 93,
+      "returnedUsd": 88,
+      "heldMinutes": 1584,
+      "soldAt": "2026-12-24T19:35:14.000Z",
+      "buy": "4YhuWDQmsAW5WoQhedXEHUqXqNt5YNgDu1zafvsqpYBHJqLHNqEK1nRKQqNr3zMUFcJ3vYzeFZTiioKbNfGQ5aTE",
+      "sell": "RoZDF3qTVPG4Z5PzwQXbxfUTbUFmKRkzy5jkrEB95tKdWFq8NvSFUNMYsq1F3cV5kXR4VYpN7DD35wrqhSfkLRz"
+    },
+    {
+      "symbol": "bankrupt",
+      "mint": "AbBkpmV3W7LdADZuAb5wMAps4kp2jNJJSzW4t1eZpump",
+      "paidUsd": 600,
+      "returnedUsd": 553,
+      "heldMinutes": 38,
+      "soldAt": "2026-12-24T19:46:30.000Z",
+      "buy": "4NbUZhropJVx5YDtmSH2MPQ4hZaHxj3iKHdec4gC9CAX3u3nbeqruPjcopVX7kVxqfXhhezZ2xE9XZ21g2HxSxdA",
+      "sell": "21xQbsLbCWT9J8Qsx1fsYXaUhGrzfs4dvFAp7g2VaPPvvLjGBkm28ZLiUwZ88hKUqekM7Fy5ZECz4pzUrK7o68WK"
+    },
+    {
+      "symbol": "mers",
+      "mint": "G4EejAoQc79DnLuhNK36a3eBbgM1ugprqfPC42sxpump",
+      "paidUsd": 94,
+      "returnedUsd": 82,
+      "heldMinutes": 1584,
+      "soldAt": "2026-12-24T19:35:14.000Z",
+      "buy": "3FfBTJby2z7PcZMXuWybrLVk3JwAJ46nQ8n13D6PrgNgfBVcaUfd75FPvq7BuG1wLfsgwG8W4JknmGxoZ7b6Jga",
+      "sell": "3nSkdcDC5hXxRFwY7VvXW7gvMdCNyTufrN3pKeetULQ4mGKZUGNVHq1tGfE5952yoEsmYomxh85V22qup8coMMAM"
+    },
+    {
+      "symbol": "king ",
+      "mint": "HcbPWqhamhuRvFJLySeJ24YBPLSww4TjcqKgbSohpump",
+      "paidUsd": 309,
+      "returnedUsd": 241,
+      "heldMinutes": 245,
+      "soldAt": "2026-12-24T19:46:22.000Z",
+      "buy": "5R8RUvfNxDmvYVNQDmwfMRRsMDtSpuYGvSH3EJr5GPkaf482z6qGmYrf2nYJZv3fbwiR9mNeteDiRX3C5ipz4ExG",
+      "sell": "3aXkwmZhDCh5QvimCNn5neYm9eWvvdKVxCpdATu1TQdPrG5sb5RPF2SXgixa4iW4kycTmzeAepFeRWH2Ana5LyxS"
+    },
+    {
+      "symbol": "mers",
+      "mint": "G4EejAoQc79DnLuhNK36a3eBbgM1ugprqfPC42sxpump",
+      "paidUsd": 25,
+      "returnedUsd": 18,
+      "heldMinutes": 420,
+      "soldAt": "2026-12-24T19:35:14.000Z",
+      "buy": "4dB1j12NgZUkfpnJMCcYguh38HehMBXux28srjGvhSQkVh5ksW68xrTSEwf6uazZzY5VVrgUQ2P4gYQQBNasXPQ6",
+      "sell": "5Aqrb3LYMufdhcL9hiVbwT7bMLac3dfrV5tq4YWPawafohLWQTcV7Qe6a2ftP4WwoRukJMo7R4GJVakZ9rihhqtN"
+    },
+    {
+      "symbol": "cabals",
+      "mint": "8cT7Jefqs7WAibnkDo3HKu8N3FWwwQKZukz9NRAHpump",
+      "paidUsd": 92,
+      "returnedUsd": 64,
+      "heldMinutes": 47,
+      "soldAt": "2026-12-24T19:37:36.000Z",
+      "buy": "n7hMrDUApcv2fzPwtnCiATY8XqDc3qj2kM6ArwGNc7tioeXAyHn4vvjUuMA67N7CbL3yrTKYPUsBm5r9HQsxgig",
+      "sell": "3oE3W61sNXQa4uHAWKwnGHCV45EdCEGyMKynaMwnQYpgLKaxDLpwvufNfCM3AsrRY8azsD7QAWuuPyNvN8VXZSbp"
+    },
+    {
+      "symbol": "june",
+      "mint": "4zNvaRvz75H8GvNEzKJ1vBoAgBJd7zvC4gqpNdxjpump",
+      "paidUsd": 185,
+      "returnedUsd": 38,
+      "heldMinutes": 999,
+      "soldAt": "2026-12-24T19:46:24.000Z",
+      "buy": "5T1vysoi3uHjCme2xj13q6TsLxbPeLrQZc9SaLr7tYddP4t1Cm4FYUngJ2sQ2fcaPHXFWWz1BG9xX9siYCH9znPL",
+      "sell": "41akZfApRyPFQ4EoYusXi52fkyD6CRytFzHSKCGC7GM5MkdnQmvTi7DXW6y8BrissUXGuA9xbKiQ415V9dP7dTGy"
+    },
+    {
+      "symbol": "stupid",
+      "mint": "9eQP8aQFc9MR3sYxx5jgxsJoa7JsWzq2DVwKnNYvpump",
+      "paidUsd": 81,
+      "returnedUsd": 4,
+      "heldMinutes": 10,
+      "soldAt": "2026-12-24T19:37:31.000Z",
+      "buy": "EZaHRwDNQpfiUkNwm7NXzcPnqttUH3rE2SpHyKGHw9FmMw3KGx6dSC8oen7XsmUaDFFFPYEVhkHhqT9dkSC8Wyc",
+      "sell": "2cr6ELzMSecCWW1c6NqYr4UV5WH7F2L1u2txDJ2DB9zNtKKGEKuJ63uXiHTpmHQfCFfZJWpPk2Lmd5iT55Ea8YiX"
+    },
+    {
+      "symbol": "stupid",
+      "mint": "9eQP8aQFc9MR3sYxx5jgxsJoa7JsWzq2DVwKnNYvpump",
+      "paidUsd": 38,
+      "returnedUsd": 1,
+      "heldMinutes": 6,
+      "soldAt": "2026-12-24T19:37:31.000Z",
+      "buy": "4BvZsaCzr91kMotMF4Dp1DpbdmZ21LJknMYHZDvRyAWS7g72QEcHMrJ6BdEJru2n6duk2znAqLDLt8FSDTMXA288",
+      "sell": "5vKcvLHsUCtGeb4AgAWRXBZJE6hMctAyjdof4AX2qqb9JoYHP6X2UmMK2FequQ7tTRoBpLx9X3uXYcRWJiK6LcSe"
+    }
+  ]
+}

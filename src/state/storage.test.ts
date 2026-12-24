@@ -28,7 +28,9 @@ it('restores a used state exactly', () => {
     id: 'sample-juno',
     name: 'juno',
     active: true,
+    sizeMode: 'match',
     sizeUsd: 25,
+    sizePct: 10,
     exitMode: 'mirror',
     takeProfitPct: 50,
     stopLossPct: 25,
@@ -43,7 +45,7 @@ it('restores a used state exactly', () => {
 
 it.each([
   ['broken text', '{oops'],
-  ['the wrong shape', '{"version":3}'],
+  ['the wrong shape', '{"version":4}'],
   ['null', 'null'],
   ['an unknown version', JSON.stringify({ ...createDefaultState(), version: 9 })],
   ['a bad account', JSON.stringify({ ...createDefaultState(), live: {} })],

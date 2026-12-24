@@ -7,12 +7,14 @@ import type {
 import { formatCompactUsd, formatUsd } from '../utils/format'
 
 export const DEFAULT_RULES: TradeRules = {
-  minLiquidity: { on: true, amountUsd: 20_000 },
-  minMarketCap: { on: true, amountUsd: 50_000 },
-  maxMarketCap: { on: false, amountUsd: 5_000_000 },
-  minTraderBuy: { on: true, amountUsd: 25 },
-  maxOpen: { on: true, amountUsd: 500 },
-  dailyLoss: { on: true, amountUsd: 200 },
+  minLiquidity: { on: true, amount: 20_000 },
+  minMarketCap: { on: true, amount: 50_000 },
+  maxMarketCap: { on: false, amount: 5_000_000 },
+  minTraderBuy: { on: true, amount: 25 },
+  maxChase: { on: true, amount: 20 },
+  minTraders: { on: false, amount: 2 },
+  maxOpen: { on: true, amount: 500 },
+  dailyLoss: { on: true, amount: 200 },
   skipRebuys: true,
 }
 
@@ -25,12 +27,14 @@ export const RULE_PRESETS: {
     name: 'careful',
     description: 'bigger coins only, with tight limits.',
     rules: {
-      minLiquidity: { on: true, amountUsd: 80_000 },
-      minMarketCap: { on: true, amountUsd: 400_000 },
-      maxMarketCap: { on: false, amountUsd: 5_000_000 },
-      minTraderBuy: { on: true, amountUsd: 100 },
-      maxOpen: { on: true, amountUsd: 250 },
-      dailyLoss: { on: true, amountUsd: 100 },
+      minLiquidity: { on: true, amount: 80_000 },
+      minMarketCap: { on: true, amount: 400_000 },
+      maxMarketCap: { on: false, amount: 5_000_000 },
+      minTraderBuy: { on: true, amount: 100 },
+      maxChase: { on: true, amount: 10 },
+      minTraders: { on: false, amount: 2 },
+      maxOpen: { on: true, amount: 250 },
+      dailyLoss: { on: true, amount: 100 },
       skipRebuys: true,
     },
   },
@@ -43,28 +47,46 @@ export const RULE_PRESETS: {
     name: 'wide open',
     description: 'copies almost everything. expect big swings.',
     rules: {
-      minLiquidity: { on: false, amountUsd: 20_000 },
-      minMarketCap: { on: false, amountUsd: 50_000 },
-      maxMarketCap: { on: false, amountUsd: 5_000_000 },
-      minTraderBuy: { on: false, amountUsd: 25 },
-      maxOpen: { on: true, amountUsd: 2_000 },
-      dailyLoss: { on: true, amountUsd: 500 },
+      minLiquidity: { on: false, amount: 20_000 },
+      minMarketCap: { on: false, amount: 50_000 },
+      maxMarketCap: { on: false, amount: 5_000_000 },
+      minTraderBuy: { on: false, amount: 25 },
+      maxChase: { on: false, amount: 20 },
+      minTraders: { on: false, amount: 2 },
+      maxOpen: { on: true, amount: 2_000 },
+      dailyLoss: { on: true, amount: 500 },
       skipRebuys: false,
     },
   },
 ]
+
+export type RuleUnit = '$' | '%' | ''
 
 /** The words around each amount, so rules read as plain sentences. */
 export const COIN_RULE_TEXT: {
   key: AmountRuleKey
   before: string
   after: string
+  unit?: RuleUnit
 }[] = [
   { key: 'minLiquidity', before: 'skip coins with less than', after: 'in liquidity' },
   { key: 'minMarketCap', before: 'skip coins worth less than', after: 'in total' },
   { key: 'maxMarketCap', before: 'skip coins worth more than', after: 'in total' },
   { key: 'minTraderBuy', before: 'skip when they spend under', after: '' },
+  {
+    key: 'maxChase',
+    before: 'skip when the price already ran up more than',
+    after: '',
+    unit: '%',
+  },
 ]
+
+export const AGREE_RULE_TEXT: (typeof COIN_RULE_TEXT)[number] = {
+  key: 'minTraders',
+  before: 'wait until',
+  after: 'of your traders buy the same coin',
+  unit: '',
+}
 
 export const LIMIT_RULE_TEXT: typeof COIN_RULE_TEXT = [
   { key: 'maxOpen', before: 'never have more than', after: 'in open trades' },
@@ -73,20 +95,22 @@ export const LIMIT_RULE_TEXT: typeof COIN_RULE_TEXT = [
 
 /** Every reason these rules would skip a buy. Empty means it passes. */
 export function checkCoinRules(facts: BuyFacts, rules: TradeRules): Reason[] {
-  const { minLiquidity, minMarketCap, maxMarketCap, minTraderBuy } = rules
+  const { minLiquidity, minMarketCap, maxMarketCap, minTraderBuy, maxChase } =
+    rules
   const reasons: (Reason | null)[] = [
     minLiquidity.on
-      ? atLeast('liquidity', facts.liquidityUsd, minLiquidity.amountUsd)
+      ? atLeast('liquidity', facts.liquidityUsd, minLiquidity.amount)
       : null,
     minMarketCap.on
-      ? atLeast('total value', facts.marketCapUsd, minMarketCap.amountUsd)
+      ? atLeast('total value', facts.marketCapUsd, minMarketCap.amount)
       : null,
     maxMarketCap.on
-      ? atMost('total value', facts.marketCapUsd, maxMarketCap.amountUsd)
+      ? atMost('total value', facts.marketCapUsd, maxMarketCap.amount)
       : null,
     minTraderBuy.on
-      ? atLeast('their buy', facts.traderBuyUsd, minTraderBuy.amountUsd)
+      ? atLeast('their buy', facts.traderBuyUsd, minTraderBuy.amount)
       : null,
+    maxChase.on ? checkChase(facts.chasePct, maxChase.amount) : null,
   ]
   return reasons.filter((reason) => reason !== null)
 }
@@ -119,6 +143,15 @@ function atMost(
   }
 }
 
+function checkChase(chasePct: number | null, limit: number): Reason | null {
+  if (chasePct === null) return unknown('their price')
+  if (chasePct <= limit) return null
+  return {
+    topic: 'price ran away',
+    text: `the price already ran up ${Math.ceil(chasePct)}%, over your ${limit}% limit`,
+  }
+}
+
 /** A rule that cannot be checked counts as failed. Skipping costs nothing. */
 function unknown(name: string): Reason {
   return { topic: `${name} unknown`, text: `${name} is unknown right now` }
@@ -131,13 +164,16 @@ function formatPair(value: number, limit: number): [string, string] {
   return [format(value), format(limit)]
 }
 
-/** Returns a message when the market cap range is impossible. */
+/** Returns a message when the rules cannot work. */
 export function checkRange(rules: TradeRules): string | null {
-  const { minMarketCap, maxMarketCap } = rules
+  const { minMarketCap, maxMarketCap, minTraders } = rules
+  if (!Number.isInteger(minTraders.amount) || minTraders.amount < 1) {
+    return 'the number of traders has to be a whole number, 1 or more.'
+  }
   if (
     minMarketCap.on &&
     maxMarketCap.on &&
-    minMarketCap.amountUsd > maxMarketCap.amountUsd
+    minMarketCap.amount > maxMarketCap.amount
   ) {
     return 'the lowest total value has to be below the highest one.'
   }

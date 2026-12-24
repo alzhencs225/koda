@@ -23,8 +23,12 @@ wallet.
 
 ## Features
 
-- An amount, selling plan, take profit and stop loss for each trader
+- A selling plan, take profit and stop loss for each trader
+- Three ways to size a copy: a fixed amount, a share of your money, or a share
+  of their buy with a cap
 - Rules for liquidity, total value, their buy size and coins you already hold
+- Max chase: skip a buy when the price already ran too far past what they paid
+- Group buys: wait until enough of your traders buy the same coin within an hour
 - Limits on open trades and daily losses
 - A value chart, price lines for open trades, results by trader and a count of
   what your rules skipped
@@ -81,9 +85,20 @@ src/
 Built with React, TypeScript and Vite. Wallets are found through
 [Wallet Standard](https://github.com/wallet-standard/wallet-standard).
 
+## The trades on the website
+
+`src/landing/trades.json` holds real finished trades read from Solana by
+`scripts/collect-trades.mjs`. The panels show the best trade found for each
+coin. Coins where several wallets bought and sold in step are left out, because
+that is often one person. The strip and the win count use a separate sample,
+which keeps wins and losses alike. It is a small sample from a short window on
+one exchange, so treat it as an example and not as a statistic about trading.
+Results are before network fees, and dollar amounts use the price of SOL on the
+day of collection.
+
 ## Your data
 
-Everything is saved in your browser under `koda_state_v3`. There is no koda
+Everything is saved in your browser under `koda_state_v4`. There is no koda
 server. In live mode, the wallet addresses you copy are sent to the Solana
 connection, and the coins involved are looked up on DexScreener.
 

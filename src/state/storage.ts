@@ -13,8 +13,8 @@ import type {
   ValuePoint,
 } from '../types/koda'
 
-export const STORAGE_KEY = 'koda_state_v3'
-export const STATE_VERSION = 3
+export const STORAGE_KEY = 'koda_state_v4'
+export const STATE_VERSION = 4
 
 export function createDefaultState(): AppState {
   return {
@@ -104,19 +104,23 @@ const isFollow = shape<Follow>({
   id: isText,
   name: isText,
   active: isFlag,
+  sizeMode: oneOf('fixed', 'balance', 'match'),
   sizeUsd: isSize,
+  sizePct: isSize,
   exitMode: oneOf('mirror', 'manual'),
   takeProfitPct: isAmount,
   stopLossPct: isAmount,
 })
 
-const isAmountRule = shape<AmountRule>({ on: isFlag, amountUsd: isAmount })
+const isAmountRule = shape<AmountRule>({ on: isFlag, amount: isAmount })
 
 const isRules = shape<TradeRules>({
   minLiquidity: isAmountRule,
   minMarketCap: isAmountRule,
   maxMarketCap: isAmountRule,
   minTraderBuy: isAmountRule,
+  maxChase: isAmountRule,
+  minTraders: isAmountRule,
   maxOpen: isAmountRule,
   dailyLoss: isAmountRule,
   skipRebuys: isFlag,
@@ -126,6 +130,7 @@ const isFacts = shape<BuyFacts>({
   liquidityUsd: orNull(isAmount),
   marketCapUsd: orNull(isAmount),
   traderBuyUsd: isAmount,
+  chasePct: orNull(isNumber),
 })
 
 const isActivityItem = shape<ActivityItem>({
@@ -174,6 +179,13 @@ const isAccount = shape<Account>({
   tick: isAmount,
   holdings: listOf(
     shape<Account['holdings'][number]>({ followId: isText, coinId: isText }),
+  ),
+  sightings: listOf(
+    shape<Account['sightings'][number]>({
+      followId: isText,
+      coinId: isText,
+      at: isText,
+    }),
   ),
   cursors: recordOf(isText),
 })

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import RuleRow from '../components/RuleRow'
 import Switch from '../components/Switch'
 import {
+  AGREE_RULE_TEXT,
   checkCoinRules,
   checkRange,
   COIN_RULE_TEXT,
@@ -27,6 +28,10 @@ function RulesTab({ mode, account }: RulesTabProps) {
       updateAccount(mode, (current) => ({ ...current, rules: next }))
     }
   }
+
+  const active = account.follows.filter((follow) => follow.active).length
+  const waitsForever =
+    rules.minTraders.on && active > 0 && active < rules.minTraders.amount
 
   const buys = account.activity.flatMap((item) => item.facts ?? [])
   const passing = buys.filter(
@@ -77,6 +82,13 @@ function RulesTab({ mode, account }: RulesTabProps) {
                 onChange={(rule) => apply({ ...rules, [key]: rule })}
               />
             ))}
+            <RuleRow
+              before={AGREE_RULE_TEXT.before}
+              after={AGREE_RULE_TEXT.after}
+              unit={AGREE_RULE_TEXT.unit}
+              rule={rules.minTraders}
+              onChange={(minTraders) => apply({ ...rules, minTraders })}
+            />
             <div className="rule">
               <Switch
                 label="skip coins you already hold"
@@ -86,6 +98,13 @@ function RulesTab({ mode, account }: RulesTabProps) {
               <p>skip coins you already hold</p>
             </div>
           </div>
+          {waitsForever && (
+            <p className="error" role="status">
+              you copy {active} active {active === 1 ? 'trader' : 'traders'}, so{' '}
+              {rules.minTraders.amount} can never agree. add more traders or
+              lower the number.
+            </p>
+          )}
           {error && (
             <p className="error" role="alert">
               {error} your last change was not saved.

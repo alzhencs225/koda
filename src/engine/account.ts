@@ -25,6 +25,12 @@ export const COPY_GAP = 0.01
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Buys of the same coin count as agreeing when they are this close. */
+const AGREE_MS = 60 * 60 * 1000
+
+/** Copies smaller than this are not worth making. */
+export const MIN_COPY_USD = 1
+
 export function createAccount(): Account {
   return {
     autopilot: false,
@@ -37,6 +43,7 @@ export function createAccount(): Account {
     coins: {},
     tick: 0,
     holdings: [],
+    sightings: [],
     cursors: {},
   }
 }
@@ -171,29 +178,76 @@ export function traderSold(
   now: string,
   signature?: string,
 ): Account {
-  if (follow.exitMode === 'manual') return account
-  return openPositions(account)
+  // Someone who sold no longer agrees that the coin is a buy.
+  const sightings = account.sightings.filter(
+    (item) => item.followId !== follow.id || item.coinId !== coinId,
+  )
+  const next = { ...account, sightings }
+  if (follow.exitMode === 'manual') return next
+  return openPositions(next)
     .filter((item) => item.followId === follow.id && item.coinId === coinId)
     .reduce(
       (current, item) =>
         sellPosition(current, item.id, now, `${follow.name} sold`, signature),
-      account,
+      next,
     )
 }
 
 // ------------------------------------------------------------------ Buying
 
+/** What copying this buy would cost you, before any rules. */
+export function copySize(
+  account: Account,
+  follow: Follow,
+  traderBuyUsd: number,
+): number {
+  const { sizeMode, sizeUsd, sizePct } = follow
+  const size = {
+    fixed: sizeUsd,
+    balance: totalValue(account) * (sizePct / 100),
+    match: Math.min(sizeUsd, traderBuyUsd * (sizePct / 100)),
+  }[sizeMode]
+  return Math.round(size * 100) / 100
+}
+
+/** Remembers this buy, and forgets ones too old to count. */
+function withSighting(
+  account: Account,
+  followId: string,
+  coinId: string,
+  at: string,
+): Account {
+  const since = new Date(at).getTime() - AGREE_MS
+  const recent = account.sightings.filter(
+    (item) =>
+      new Date(item.at).getTime() >= since &&
+      (item.followId !== followId || item.coinId !== coinId),
+  )
+  return { ...account, sightings: [...recent, { followId, coinId, at }] }
+}
+
 /** Every reason to skip this buy: coin rules first, then account limits. */
 function reasonsToSkip(
   account: Account,
-  follow: Follow,
   coinId: string,
   facts: BuyFacts,
+  size: number,
   now: string,
 ): Reason[] {
-  const { rules, coins } = account
+  const { rules, coins, sightings } = account
   const open = openPositions(account)
   const reasons = checkCoinRules(facts, rules)
+
+  if (rules.minTraders.on) {
+    const needed = rules.minTraders.amount
+    const agreed = sightings.filter((item) => item.coinId === coinId).length
+    if (agreed < needed) {
+      reasons.push({
+        topic: 'waiting for others',
+        text: `${agreed} of the ${needed} traders you wait for ${agreed === 1 ? 'has' : 'have'} bought it`,
+      })
+    }
+  }
 
   if (rules.skipRebuys && open.some((item) => item.coinId === coinId)) {
     reasons.push({
@@ -203,8 +257,8 @@ function reasonsToSkip(
   }
   if (rules.maxOpen.on) {
     const spent = open.reduce((sum, item) => sum + item.sizeUsd, 0)
-    if (spent + follow.sizeUsd > rules.maxOpen.amountUsd) {
-      const limit = formatCompactUsd(rules.maxOpen.amountUsd)
+    if (spent + size > rules.maxOpen.amount) {
+      const limit = formatCompactUsd(rules.maxOpen.amount)
       reasons.push({
         topic: 'open trade limit',
         text: `it would pass your ${limit} limit for open trades`,
@@ -213,15 +267,21 @@ function reasonsToSkip(
   }
   if (
     rules.dailyLoss.on &&
-    lossToday(account, now) >= rules.dailyLoss.amountUsd
+    lossToday(account, now) >= rules.dailyLoss.amount
   ) {
-    const limit = formatCompactUsd(rules.dailyLoss.amountUsd)
+    const limit = formatCompactUsd(rules.dailyLoss.amount)
     reasons.push({
       topic: 'daily loss limit',
       text: `you reached your ${limit} daily loss limit`,
     })
   }
-  if (account.cashUsd < follow.sizeUsd) {
+  if (size < MIN_COPY_USD) {
+    reasons.push({
+      topic: 'copy too small',
+      text: `your copy would be under ${formatCompactUsd(MIN_COPY_USD)}`,
+    })
+  }
+  if (account.cashUsd < size) {
     reasons.push({ topic: 'not enough cash', text: 'not enough cash left' })
   }
   return reasons
@@ -232,28 +292,41 @@ export interface TraderBuy {
   id: string
   coinId: string
   traderBuyUsd: number
+  /** What they paid per coin, when known. */
+  traderPriceUsd: number | null
   signature?: string
 }
 
 /** The trader bought a coin that is already in account.coins. */
 export function traderBought(
-  account: Account,
+  before: Account,
   follow: Follow,
   buy: TraderBuy,
   now: string,
 ): Account {
-  const coin = account.coins[buy.coinId]
+  const coin = before.coins[buy.coinId]
   const activityId = `buy-${buy.id}`
-  if (!coin || account.activity.some((item) => item.id === activityId)) {
-    return account
+  if (!coin || before.activity.some((item) => item.id === activityId)) {
+    return before
   }
+  const account = withSighting(before, follow.id, buy.coinId, now)
+  const size = copySize(account, follow, buy.traderBuyUsd)
 
   const facts: BuyFacts = {
     liquidityUsd: coin.liquidityUsd,
     marketCapUsd: coin.marketCapUsd,
     traderBuyUsd: buy.traderBuyUsd,
+    chasePct: buy.traderPriceUsd
+      ? (coin.priceUsd / buy.traderPriceUsd - 1) * 100
+      : null,
   }
-  const skipped = reasonsToSkip(account, follow, buy.coinId, facts, now)
+  const skipped = reasonsToSkip(
+    account,
+    buy.coinId,
+    facts,
+    size,
+    now,
+  )
   const copied = skipped.length === 0
   const next = addActivity(account, {
     id: activityId,
@@ -261,7 +334,7 @@ export function traderBought(
     outcome: copied ? 'copied' : 'skipped',
     traderName: follow.name,
     symbol: coin.symbol,
-    amountUsd: copied ? follow.sizeUsd : 0,
+    amountUsd: copied ? size : 0,
     reasons: copied
       ? [{ topic: 'copied', text: 'passed all of your rules' }]
       : skipped,
@@ -277,12 +350,12 @@ export function traderBought(
     coinId: buy.coinId,
     symbol: coin.symbol,
     openedAt: now,
-    sizeUsd: follow.sizeUsd,
+    sizeUsd: size,
     entryPriceUsd: coin.priceUsd * (1 + COPY_GAP),
   }
   return {
     ...next,
-    cashUsd: next.cashUsd - follow.sizeUsd,
+    cashUsd: next.cashUsd - size,
     positions: [position, ...next.positions],
   }
 }
@@ -306,6 +379,7 @@ export function removeFollow(account: Account, followId: string): Account {
     ...account,
     follows: account.follows.filter((item) => item.id !== followId),
     holdings: account.holdings.filter((item) => item.followId !== followId),
+    sightings: account.sightings.filter((item) => item.followId !== followId),
     cursors,
   }
 }

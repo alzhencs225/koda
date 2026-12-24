@@ -5,12 +5,12 @@ import { SAMPLE_COINS } from '../engine/sampleData'
 import { formatCompactUsd } from '../utils/format'
 
 const BUYS = [
-  { symbol: 'biscuit', traderBuyUsd: 400 },
-  { symbol: 'pickle', traderBuyUsd: 250 },
-  { symbol: 'turnip', traderBuyUsd: 90 },
-  { symbol: 'waffle', traderBuyUsd: 1_200 },
-  { symbol: 'mochi', traderBuyUsd: 12 },
-].map(({ symbol, traderBuyUsd }) => {
+  { symbol: 'biscuit', traderBuyUsd: 400, chasePct: 4 },
+  { symbol: 'pickle', traderBuyUsd: 250, chasePct: 9 },
+  { symbol: 'turnip', traderBuyUsd: 90, chasePct: 3 },
+  { symbol: 'waffle', traderBuyUsd: 1_200, chasePct: 34 },
+  { symbol: 'mochi', traderBuyUsd: 300, chasePct: 2 },
+].map(({ symbol, traderBuyUsd, chasePct }) => {
   const coin = SAMPLE_COINS.find((item) => item.symbol === symbol)!
   return {
     symbol,
@@ -18,6 +18,7 @@ const BUYS = [
       liquidityUsd: coin.liquidityUsd,
       marketCapUsd: coin.marketCapUsd,
       traderBuyUsd,
+      chasePct,
     },
   }
 })

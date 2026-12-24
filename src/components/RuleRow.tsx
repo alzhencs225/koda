@@ -1,29 +1,40 @@
 import { useState } from 'react'
 import type { AmountRule } from '../types/koda'
+import type { RuleUnit } from '../engine/rules'
 import { parseAmount } from '../utils/validation'
 import Switch from './Switch'
 
 interface RuleRowProps {
   before: string
   after: string
+  unit?: RuleUnit
   rule: AmountRule
   onChange: (rule: AmountRule) => void
 }
 
 const toText = (amount: number) => amount.toLocaleString('en-US')
+const UNIT_NAMES = { $: 'dollars', '%': 'percent', '': '' }
 
 /** One rule as a sentence, with a switch and an amount you can edit. */
-function RuleRow({ before, after, rule, onChange }: RuleRowProps) {
+function RuleRow({
+  before,
+  after,
+  unit = '$',
+  rule,
+  onChange,
+}: RuleRowProps) {
   // Holds what is being typed. Null means "show the saved amount".
   const [typed, setTyped] = useState<string | null>(null)
-  const sentence = `${before} $${toText(rule.amountUsd)} ${after}`.trim()
+  const shown = toText(rule.amount)
+  const amountText = unit === '$' ? `$${shown}` : `${shown}${unit}`
+  const sentence = `${before} ${amountText} ${after}`.trim()
   const invalid = typed !== null && parseAmount(typed) === null
 
   function finish() {
-    const amountUsd = typed === null ? null : parseAmount(typed)
+    const amount = typed === null ? null : parseAmount(typed)
     setTyped(null)
-    if (amountUsd !== null && amountUsd !== rule.amountUsd) {
-      onChange({ on: true, amountUsd })
+    if (amount !== null && amount !== rule.amount) {
+      onChange({ on: true, amount })
     }
   }
 
@@ -37,20 +48,21 @@ function RuleRow({ before, after, rule, onChange }: RuleRowProps) {
       <p>
         {before}{' '}
         <span className="money">
-          <span aria-hidden="true">$</span>
+          {unit === '$' && <span aria-hidden="true">$</span>}
           <input
             type="text"
             inputMode="decimal"
-            aria-label={`${before} this many dollars ${after}`.trim()}
+            aria-label={`${before} how many ${UNIT_NAMES[unit]} ${after}`.trim()}
             aria-invalid={invalid}
-            size={Math.max(3, (typed ?? toText(rule.amountUsd)).length)}
-            value={typed ?? toText(rule.amountUsd)}
+            size={Math.max(unit === '$' ? 3 : 1, (typed ?? shown).length)}
+            value={typed ?? shown}
             onChange={(event) => setTyped(event.target.value)}
             onBlur={finish}
             onKeyDown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
           />
+          {unit === '%' && <span aria-hidden="true">%</span>}
         </span>{' '}
         {after}
         {invalid && <span className="error"> numbers only</span>}

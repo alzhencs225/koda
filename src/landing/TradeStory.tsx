@@ -9,7 +9,7 @@ const STEPS = [
   },
   {
     title: 'koda checks your rules.',
-    text: 'enough liquidity? big enough coin? inside your limits? one no and it gets skipped.',
+    text: 'enough liquidity? big enough buy? still close to the price otis paid? one no and it gets skipped.',
   },
   {
     title: 'you buy it too.',
@@ -21,7 +21,7 @@ const STEPS = [
   },
 ]
 
-const CHECKS = ['liquidity is $85k', 'total value is $420k', 'they spent $400']
+const CHECKS = ['liquidity is $85k', 'they spent $400', 'price is up only 2%']
 
 const LINE =
   'M0 150 40 142 80 156 130 128 180 136 240 98 290 112 350 66 400 84 460 48 520 62 600 30'

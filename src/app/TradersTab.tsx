@@ -10,8 +10,9 @@ import {
 } from '../engine/account'
 import { updateAccount } from '../state/store'
 import type { Account, Follow, Mode } from '../types/koda'
-import { formatSignedUsd, formatUsd, toneOf } from '../utils/format'
+import { formatSignedUsd, toneOf } from '../utils/format'
 import CopyDialog from './CopyDialog'
+import { describeSize } from './describeSize'
 import TraderPicker from './TraderPicker'
 
 interface TradersTabProps {
@@ -69,7 +70,7 @@ function TradersTab({ mode, account }: TradersTabProps) {
                     <strong>{follow.name}</strong>
                     <p>
                       {!follow.active && 'paused, no new buys. '}
-                      {formatUsd(follow.sizeUsd)} per trade,{' '}
+                      {describeSize(follow)},{' '}
                       {follow.exitMode === 'mirror'
                         ? 'sells when they sell'
                         : 'you decide when to sell'}

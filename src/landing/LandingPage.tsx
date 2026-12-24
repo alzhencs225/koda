@@ -4,8 +4,10 @@ import Wordmark from '../components/Wordmark'
 import { SAMPLE_TRADERS } from '../engine/sampleData'
 import { update } from '../state/store'
 import type { Mode } from '../types/koda'
+import AgreeDemo from './AgreeDemo'
 import LakeScene from './LakeScene'
 import LiveDemo from './LiveDemo'
+import RealTrades from './RealTrades'
 import RulesDemo from './RulesDemo'
 import TradeStory from './TradeStory'
 
@@ -48,6 +50,16 @@ const QUESTIONS = [
       'yes, if you have their solana wallet address. koda cannot look people up by username, and it only sees trades that happen on solana.',
   },
   {
+    question: 'how much does each copy cost?',
+    answer:
+      'you decide, per trader: the same amount every time, a share of your money, or a share of what they spend with a cap on top.',
+  },
+  {
+    question: 'what if i am too late?',
+    answer:
+      'koda compares the price now with the price they paid. if it already ran up more than you allow, it skips the trade.',
+  },
+  {
     question: 'does it copy sells too?',
     answer:
       'yes. for each trader you choose if koda sells when they sell or waits for you. a take profit or stop loss can sell earlier in both cases.',
@@ -80,6 +92,7 @@ function LandingPage() {
       <header className="site-bar">
         <Wordmark href="#/" />
         <nav aria-label="site">
+          <a href="#trades">real trades</a>
           <a href="#how">how it works</a>
           <a href="#rules">rules</a>
           <a href="#modes">practice and live</a>
@@ -98,9 +111,9 @@ function LandingPage() {
               <span>they trade.</span> <span>koda mirrors it.</span>
             </h1>
             <p>
-              social trading on autopilot. pick the traders you like, and koda
-              buys when they buy and sells when they sell, inside limits you
-              set.
+              <strong>stop overthinking. start copying.</strong>{' '}
+              pick the traders you like, and koda buys when they buy and sells
+              when they sell, inside limits you set.
             </p>
             <a className="button primary large" href="#/app">
               start copying
@@ -117,6 +130,8 @@ function LandingPage() {
           </p>
         </section>
 
+        <RealTrades />
+
         <TradeStory />
 
         <section className="band demo-band">
@@ -131,6 +146,8 @@ function LandingPage() {
         <section id="rules" className="band rules-band">
           <RulesDemo />
         </section>
+
+        <AgreeDemo />
 
         <section className="band crew">
           <h2 className="rise">meet the practice crew.</h2>
@@ -188,7 +205,7 @@ function LandingPage() {
             <span>koda</span>
             <span>koda</span>
           </p>
-          <h2>pick someone. press start. see how it goes.</h2>
+          <h2>stop overthinking. start copying.</h2>
           <a className="button primary large" href="#/app">
             open the app
           </a>

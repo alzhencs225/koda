@@ -4,13 +4,20 @@ export type Mode = 'practice' | 'live'
 /** Who sells: the trader you copy, or you. */
 export type ExitMode = 'mirror' | 'manual'
 
+/** A fixed amount, a share of your total value, or a share of their buy. */
+export type SizeMode = 'fixed' | 'balance' | 'match'
+
 /** One trader you copy, plus your settings for copying them. */
 export interface Follow {
   /** A sample trader's id, or the wallet address. */
   id: string
   name: string
   active: boolean
+  sizeMode: SizeMode
+  /** The amount per trade. In match mode, the most a trade can cost. */
   sizeUsd: number
+  /** Percent, used by the balance and match modes. */
+  sizePct: number
   exitMode: ExitMode
   /** Percent, where 0 means off. */
   takeProfitPct: number
@@ -19,7 +26,8 @@ export interface Follow {
 
 export interface AmountRule {
   on: boolean
-  amountUsd: number
+  /** Dollars, percent or a count, depending on the rule. */
+  amount: number
 }
 
 /** Which buys to copy and which to skip. Rules never block a sell. */
@@ -28,6 +36,10 @@ export interface TradeRules {
   minMarketCap: AmountRule
   maxMarketCap: AmountRule
   minTraderBuy: AmountRule
+  /** How far the price may have run past what they paid, in percent. */
+  maxChase: AmountRule
+  /** How many of your traders have to buy a coin before you do. */
+  minTraders: AmountRule
   maxOpen: AmountRule
   dailyLoss: AmountRule
   skipRebuys: boolean
@@ -40,6 +52,8 @@ export interface BuyFacts {
   liquidityUsd: number | null
   marketCapUsd: number | null
   traderBuyUsd: number
+  /** How far the price is above what they paid, in percent. */
+  chasePct: number | null
 }
 
 export interface Coin {
@@ -108,6 +122,8 @@ export interface Account {
   tick: number
   /** Practice only: what the sample traders hold. */
   holdings: { followId: string; coinId: string }[]
+  /** Recent buys by your traders, used to see when they agree. */
+  sightings: { followId: string; coinId: string; at: string }[]
   /** Live only: the last transaction read for each wallet. */
   cursors: Record<string, string>
 }

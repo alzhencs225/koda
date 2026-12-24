@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import Dialog from '../components/Dialog'
-import type { Follow } from '../types/koda'
-import { formatUsd } from '../utils/format'
+import type { Follow, SizeMode } from '../types/koda'
 import { parseAmount } from '../utils/validation'
+import { describeSize } from './describeSize'
 
 interface CopyDialogProps {
   follow: Follow
@@ -12,7 +12,13 @@ interface CopyDialogProps {
   onClose: () => void
 }
 
+const SIZE_MODES: { mode: SizeMode; label: string }[] = [
+  { mode: 'fixed', label: 'same every time' },
+  { mode: 'balance', label: 'share of my money' },
+  { mode: 'match', label: 'share of their buy' },
+]
 const SIZES = [25, 50, 100]
+const PERCENTS = [2, 5, 10]
 const MAX_SIZE_USD = 10_000
 
 const TARGETS = [
@@ -31,18 +37,22 @@ function CopyDialog({
   const [draft, setDraft] = useState(follow)
   const [name, setName] = useState(follow.name)
   const [size, setSize] = useState(String(follow.sizeUsd))
+  const [percent, setPercent] = useState(String(follow.sizePct))
   const id = useId()
 
-  const parsedSize = parseAmount(size)
-  const sizeUsd =
-    parsedSize !== null && parsedSize >= 1 && parsedSize <= MAX_SIZE_USD
-      ? parsedSize
-      : null
+  const usesUsd = draft.sizeMode !== 'balance'
+  const usesPercent = draft.sizeMode !== 'fixed'
+  const sizeUsd = usesUsd ? within(size, MAX_SIZE_USD) : follow.sizeUsd
+  const sizePct = usesPercent ? within(percent, 100) : follow.sizePct
+  const plan =
+    sizeUsd === null || sizePct === null
+      ? null
+      : { ...draft, sizeUsd, sizePct, name: name.trim() || follow.name }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (sizeUsd === null) return
-    onSave({ ...draft, sizeUsd, name: name.trim() || follow.name })
+    if (!plan) return
+    onSave(plan)
     onClose()
   }
 
@@ -68,32 +78,42 @@ function CopyDialog({
 
         <fieldset>
           <legend>how much per trade?</legend>
-          <div className="chips">
-            {SIZES.map((amount) => (
+          <div className="chips small" role="group" aria-label="how to size">
+            {SIZE_MODES.map(({ mode, label }) => (
               <button
-                key={amount}
+                key={mode}
                 type="button"
-                aria-pressed={sizeUsd === amount}
-                onClick={() => setSize(String(amount))}
+                aria-pressed={draft.sizeMode === mode}
+                onClick={() => setDraft({ ...draft, sizeMode: mode })}
               >
-                ${amount}
+                {label}
               </button>
             ))}
-            <label className="chip-input">
-              <span aria-hidden="true">$</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                aria-label="other amount in dollars"
-                aria-invalid={sizeUsd === null}
-                value={size}
-                onChange={(event) => setSize(event.target.value)}
-              />
-            </label>
           </div>
-          {sizeUsd === null && (
+          {usesPercent && (
+            <AmountChips
+              unit="%"
+              label="percent"
+              options={PERCENTS}
+              value={percent}
+              invalid={sizePct === null}
+              onChange={setPercent}
+            />
+          )}
+          {usesPercent && usesUsd && <p>but never more than</p>}
+          {usesUsd && (
+            <AmountChips
+              unit="$"
+              label="amount in dollars"
+              options={SIZES}
+              value={size}
+              invalid={sizeUsd === null}
+              onChange={setSize}
+            />
+          )}
+          {!plan && (
             <p className="error" role="alert">
-              enter an amount from $1 to $10,000.
+              enter {sizePct === null ? '1% to 100%' : '$1 to $10,000'}.
             </p>
           )}
         </fieldset>
@@ -157,7 +177,7 @@ function CopyDialog({
         </fieldset>
 
         <p className="plan" aria-live="polite">
-          {describePlan({ ...draft, name: name.trim() || follow.name }, sizeUsd)}
+          {plan ? describePlan(plan) : 'pick an amount to see your plan.'}
         </p>
 
         <div className="dialog-actions">
@@ -167,7 +187,7 @@ function CopyDialog({
           <button
             type="submit"
             className="primary"
-            disabled={sizeUsd === null}
+            disabled={!plan}
           >
             {isNew ? 'start copying' : 'save changes'}
           </button>
@@ -177,8 +197,59 @@ function CopyDialog({
   )
 }
 
-function describePlan(follow: Follow, sizeUsd: number | null): string {
-  const amount = sizeUsd === null ? 'your amount' : formatUsd(sizeUsd)
+interface AmountChipsProps {
+  unit: '$' | '%'
+  label: string
+  options: number[]
+  value: string
+  invalid: boolean
+  onChange: (value: string) => void
+}
+
+/** A few common amounts, plus a box for any other. */
+function AmountChips({
+  unit,
+  label,
+  options,
+  value,
+  invalid,
+  onChange,
+}: AmountChipsProps) {
+  return (
+    <div className="chips">
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={parseAmount(value) === option}
+          onClick={() => onChange(String(option))}
+        >
+          {unit === '$' ? `$${option}` : `${option}%`}
+        </button>
+      ))}
+      <label className="chip-input">
+        {unit === '$' && <span aria-hidden="true">$</span>}
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label={`other ${label}`}
+          aria-invalid={invalid}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        {unit === '%' && <span aria-hidden="true">%</span>}
+      </label>
+    </div>
+  )
+}
+
+/** The typed number, or null unless it is from 1 to the maximum. */
+function within(text: string, max: number): number | null {
+  const amount = parseAmount(text)
+  return amount !== null && amount >= 1 && amount <= max ? amount : null
+}
+
+function describePlan(follow: Follow): string {
   const exit =
     follow.exitMode === 'mirror'
       ? 'when they sell, you sell.'
@@ -191,7 +262,7 @@ function describePlan(follow: Follow, sizeUsd: number | null): string {
     targets.length > 0
       ? ` it also sells if a trade is ${targets.join(' or ')}.`
       : ''
-  return `when ${follow.name} buys, you buy ${amount}. ${exit}${early}`
+  return `when ${follow.name} buys, you spend ${describeSize(follow)}. ${exit}${early}`
 }
 
 export default CopyDialog

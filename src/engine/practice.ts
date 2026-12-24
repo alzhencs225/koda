@@ -94,11 +94,18 @@ function traderActs(
   const traderBuyUsd = openingBuy
     ? behavior.maxBuyUsd
     : Math.round(behavior.minBuyUsd + random() * range)
+  // How much the price moved before you could react. Usually a little.
+  const headStart = openingBuy ? 0.02 : 0.3 * random() ** 3
   const holdings = [...account.holdings, { followId: follow.id, coinId }]
   return traderBought(
     { ...account, holdings },
     follow,
-    { id: `practice-${account.tick}`, coinId, traderBuyUsd },
+    {
+      id: `practice-${account.tick}`,
+      coinId,
+      traderBuyUsd,
+      traderPriceUsd: account.coins[coinId].priceUsd / (1 + headStart),
+    },
     now,
   )
 }

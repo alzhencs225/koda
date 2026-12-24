@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createAccount, openPositions, saveFollow } from '../engine/account'
 import type { Follow } from '../types/koda'
 import { applyNews, MAX_BUY_AGE_MS } from './liveRound'
 import type { LiveNews, SeenTrade } from './liveRound'
 import { readTrades, SOL_MINT } from './readTrades'
 import type { SolanaTransaction } from './readTrades'
-import { readQuotes } from './services'
+import { fetchQuotes, readQuotes } from './services'
 
 const WALLET = 'TestWaLLet1111111111111111111111111111111111'
 const COIN = 'TestCoin111111111111111111111111111111111111'
@@ -97,7 +97,9 @@ describe('applying live news', () => {
     id: WALLET,
     name: 'test',
     active: true,
+    sizeMode: 'fixed',
     sizeUsd: 50,
+    sizePct: 5,
     exitMode: 'mirror',
     takeProfitPct: 0,
     stopLossPct: 0,
@@ -141,6 +143,11 @@ describe('applying live news', () => {
     expect(sold.coins).toEqual({})
   })
 
+  it('skips a buy once the price has run away', () => {
+    const late = applyNews(account, news({ paidUsd: 100 }), NOW)
+    expect(late.activity[0].reasons[0].topic).toBe('price ran away')
+  })
+
   it('leaves old buys alone', () => {
     const old = news({ happenedAt: nowMs - MAX_BUY_AGE_MS - 1 })
     expect(applyNews(account, old, NOW).activity).toEqual([])
@@ -150,5 +157,27 @@ describe('applying live news', () => {
     const next = applyNews(createAccount(), news({}), NOW)
     expect(next.activity).toEqual([])
     expect(next.cursors).toEqual({})
+  })
+})
+
+describe('prices', () => {
+  it('checks every pool when the first answer is an abandoned one', async () => {
+    const pool = (priceUsd: string, usd?: number) => ({
+      baseToken: { address: COIN, symbol: 'Test' },
+      priceUsd,
+      liquidity: usd === undefined ? undefined : { usd },
+    })
+    const answer = vi.fn(async (url: string) =>
+      Response.json(
+        url.includes('token-pairs')
+          ? [pool('0.0000001'), pool('0.002', 20_000)]
+          : [pool('0.0000001')],
+      ),
+    )
+    vi.stubGlobal('fetch', answer)
+    const quotes = await fetchQuotes([COIN])
+    vi.unstubAllGlobals()
+    expect(quotes[COIN]).toMatchObject({ priceUsd: 0.002, liquidityUsd: 20_000 })
+    expect(answer).toHaveBeenCalledTimes(2)
   })
 })

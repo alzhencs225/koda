@@ -147,6 +147,8 @@ export function applyNews(
         id: `${trade.signature}-${trade.mint}`,
         coinId: trade.mint,
         traderBuyUsd: trade.paidUsd ?? trade.tokenAmount * quote.priceUsd,
+        traderPriceUsd:
+          trade.paidUsd === null ? null : trade.paidUsd / trade.tokenAmount,
         signature: trade.signature,
       },
       now,

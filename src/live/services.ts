@@ -7,6 +7,7 @@ import type { SolanaTransaction } from './readTrades'
 export const PUBLIC_RPC_URL = 'https://solana-rpc.publicnode.com'
 
 const PRICE_URL = 'https://api.dexscreener.com/tokens/v1/solana'
+const POOLS_URL = 'https://api.dexscreener.com/token-pairs/v1/solana'
 const MAX_COINS_PER_REQUEST = 30
 const TIMEOUT_MS = 12_000
 
@@ -110,5 +111,18 @@ export async function fetchQuotes(
     const pairs = await getJson(`${PRICE_URL}/${group.join(',')}`)
     if (Array.isArray(pairs)) Object.assign(quotes, readQuotes(pairs))
   }
+
+  // The group answer has one pool per coin, and it can be an abandoned launch
+  // pool with a wrong price. Those have no liquidity, so check all the pools.
+  const unsure = Object.keys(quotes).filter(
+    (mint) => quotes[mint].liquidityUsd === null,
+  )
+  await Promise.all(
+    unsure.map(async (mint) => {
+      const pairs = await getJson(`${POOLS_URL}/${mint}`)
+      if (!Array.isArray(pairs)) return
+      quotes[mint] = readQuotes(pairs)[mint] ?? quotes[mint]
+    }),
+  )
   return quotes
 }
