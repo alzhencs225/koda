@@ -1,12 +1,12 @@
 const RIDGE =
-  'M0 520 120 500 200 512 300 470 380 488 470 455 540 475 610 492 680 430 720 445 780 380 850 330 900 372 960 360 1040 430 1120 410 1220 470 1320 450 1440 490V560H0Z'
+  'M0 535 120 520 200 528 300 498 380 512 470 480 540 500 610 492 680 430 720 445 780 380 850 330 900 348 960 312 1040 326 1120 262 1220 282 1320 205 1440 150V560H0Z'
 const FAR_RIDGE =
-  'M0 470 160 430 290 452 420 400 560 440 700 390 860 425 1000 330 1130 388 1260 350 1440 420V560H0Z'
+  'M0 500 160 470 290 482 420 440 560 456 700 405 860 418 1000 345 1130 362 1260 290 1440 235V560H0Z'
 
-/** The shoreline is at y = 560, and everything below it is a reflection. */
-const REFLECT = 'translate(0 812) scale(1 -0.45)'
+/** Your copy is the same climb, a little smaller, below the shoreline. */
+const COPY = 'translate(0 532) scale(1 0.42)'
 
-/** A price chart as a mountain ridge, with your copy as its reflection. */
+/** A price chart as a mountain ridge, with your copy climbing below it. */
 function LakeScene() {
   return (
     <svg
@@ -31,7 +31,7 @@ function LakeScene() {
       </defs>
 
       <rect width="1440" height="562" fill="url(#sky)" />
-      <circle className="moon" cx="985" cy="235" r="62" fill="#ffd447" />
+      <circle className="moon" cx="985" cy="180" r="62" fill="#ffd447" />
       <path d={FAR_RIDGE} fill="#181c20" />
       <path d={RIDGE} fill="url(#rock)" />
       <path
@@ -44,7 +44,7 @@ function LakeScene() {
       />
 
       <rect y="560" width="1440" height="340" fill="url(#water)" />
-      <g transform={REFLECT}>
+      <g transform={COPY}>
         <path d={FAR_RIDGE} fill="#101316" />
         <path d={RIDGE} fill="#090b0c" />
         <path
@@ -55,11 +55,6 @@ function LakeScene() {
         pathLength="1"
         className="ridge-line"
         />
-      </g>
-      <g className="moonlight" fill="#ffd447">
-        <rect x="935" y="640" width="100" height="5" rx="2.5" opacity=".7" />
-        <rect x="950" y="656" width="76" height="5" rx="2.5" opacity=".5" />
-        <rect x="928" y="672" width="60" height="5" rx="2.5" opacity=".35" />
       </g>
       <g stroke="#3a434a" strokeWidth="2" strokeLinecap="round" className="ripples">
         <path d="M80 612h150M330 640h90M1130 604h170M1010 742h120M150 742h210M560 806h130M1230 800h120" />
@@ -75,12 +70,12 @@ function LakeScene() {
         <text x="850" y="306" textAnchor="middle" fill="#f3f5f4">
           they sell
         </text>
-        <circle cx="610" cy="591" r="8" fill="#ffd447" />
-        <text x="610" y="628" textAnchor="middle" fill="#ffd447">
+        <circle cx="610" cy="739" r="8" fill="#ffd447" />
+        <text x="610" y="777" textAnchor="middle" fill="#ffd447">
           you buy
         </text>
-        <circle cx="850" cy="664" r="8" fill="#ffd447" />
-        <text x="850" y="699" textAnchor="middle" fill="#ffd447">
+        <circle cx="850" cy="671" r="8" fill="#ffd447" />
+        <text x="850" y="649" textAnchor="middle" fill="#ffd447">
           you sell
         </text>
       </g>

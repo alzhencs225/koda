@@ -29,19 +29,16 @@ function heldFor(minutes: number): string {
 
 const winners: Trade[] = data.winners.slice(0, 6)
 
-// Steps through the sorted sample, so wins and losses are mixed.
-const mixed = data.sample.map(
-  (_, index) => data.sample[(index * 7) % data.sample.length],
-)
-const won = data.sample.filter((trade) => changeOf(trade) > 0).length
+// Every winning trade we have on file, biggest first.
+const wins: Trade[] = [...data.winners, ...data.sample]
+  .filter((trade) => changeOf(trade) > 0)
+  .sort((a, b) => changeOf(b) - changeOf(a))
 
 function Ticker() {
-  const items = mixed.map((trade) => (
+  const items = wins.map((trade) => (
     <li key={trade.sell}>
       <strong>{trade.symbol}</strong>
-      <span className={changeOf(trade) < 0 ? 'loss' : 'gain'}>
-        {formatSignedPercent(changeOf(trade))}
-      </span>
+      <span className="gain">{formatSignedPercent(changeOf(trade))}</span>
     </li>
   ))
   return (
@@ -53,14 +50,14 @@ function Ticker() {
   )
 }
 
-/** Six hand-picked wins, next to an honest look at an ordinary sample. */
+/** Six big wins, each with a link to its transactions. */
 function RealTrades() {
   return (
     <section id="trades" className="band trades-band">
-      <h2 className="rise">big wins happen. so do losses.</h2>
+      <h2 className="rise">you could have been in these.</h2>
       <p className="lead rise">
-        six real trades from solana, picked because they went well. nobody made
-        them with koda, and most trades look nothing like this.
+        six big wins by real solana wallets. copy the right wallet and koda
+        buys when it buys. check every one on solscan.
       </p>
       <ul className="winners">
         {winners.map((trade) => (
@@ -93,11 +90,7 @@ function RealTrades() {
           </li>
         ))}
       </ul>
-      <p className="sample-note rise">
-        and an ordinary sample? <strong>{won} of {data.sample.length}</strong>{' '}
-        finished trades came out ahead before fees. that is why koda starts with
-        rules.
-      </p>
+      <p className="sample-note rise">recent wins</p>
       <Ticker />
     </section>
   )

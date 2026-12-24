@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     title: 'otis sells. so do you.',
-    text: 'otis gets 20% and you get 17.6%, because a copy always lands a little late. a losing trade works the same way.',
+    text: 'otis makes 80%. you make 76.4%, because a copy lands a moment later. you did not have to watch a thing.',
   },
 ]
 
@@ -55,7 +55,7 @@ function TradeStory() {
               <TraderFace id="sample-otis" />
               otis
               <span className="story-tag from-0">bought $400</span>
-              <span className="story-tag from-3">sold, +20%</span>
+              <span className="story-tag from-3">sold, +80%</span>
             </p>
             <svg viewBox="0 0 600 170" preserveAspectRatio="none">
               <path d={LINE} pathLength="1" />
@@ -69,7 +69,7 @@ function TradeStory() {
               <span className="you-dot" />
               you
               <span className="story-tag from-2">bought $50</span>
-              <span className="story-tag from-3">sold, +17.6%</span>
+              <span className="story-tag from-3">sold, +76.4%</span>
             </p>
           </div>
           <ul className="story-checks">

@@ -309,7 +309,6 @@
 }
 
 .yours > svg {
-  transform: scaleY(-1);
   /* You join in once the rules have passed, about halfway through. */
   clip-path: inset(-10px calc(100% - var(--p) * 100%) -10px 50%);
 }

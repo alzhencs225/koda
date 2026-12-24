@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { COPY_GAP } from '../engine/account'
 import { formatSignedPercent, formatUsd } from '../utils/format'
 
-/** A made-up coin that dips, runs and crashes. 1 is the price at the start. */
+/** A made-up coin that dips, then climbs. 1 is the price at the start. */
 const PRICES = [
-  1, 0.96, 0.91, 0.85, 0.8, 0.87, 0.95, 1.06, 1.13, 1.08, 1.21, 1.35, 1.3, 1.46,
-  1.61, 1.55, 1.71, 1.86, 1.97, 1.82, 1.6, 1.41, 1.18, 0.96, 0.79, 0.62, 0.5,
-  0.43, 0.39,
+  1, 0.97, 0.92, 0.86, 0.83, 0.89, 0.97, 1.06, 1.13, 1.09, 1.21, 1.34, 1.29,
+  1.42, 1.55, 1.49, 1.63, 1.76, 1.7, 1.84, 1.97, 1.9, 2.05, 2.19, 2.12, 2.27,
+  2.4, 2.33, 2.48,
 ]
 const SPENT_USD = 50
 
@@ -15,7 +15,7 @@ const changeAt = (price: number) =>
   ((price * (1 - COPY_GAP)) / (1 + COPY_GAP) - 1) * 100
 
 const x = (index: number) => (index / (PRICES.length - 1)) * 100
-const y = (price: number) => 92 - ((price - 0.2) / 2) * 84
+const y = (price: number) => 92 - ((price - 0.2) / 2.4) * 84
 const toPoints = (prices: number[]) =>
   prices
     .map((price, i) => `${x(i).toFixed(2)},${y(price).toFixed(2)}`)
@@ -23,7 +23,7 @@ const toPoints = (prices: number[]) =>
 
 /** Drag two targets and see where the same trade would have ended. */
 function TargetDemo() {
-  const [profit, setProfit] = useState(60)
+  const [profit, setProfit] = useState(100)
   const [loss, setLoss] = useState(30)
 
   const hit = PRICES.findIndex((price) => {
@@ -75,7 +75,7 @@ function TargetDemo() {
           <input
             type="range"
             min="10"
-            max="110"
+            max="140"
             step="5"
             value={profit}
             onChange={(event) => setProfit(Number(event.target.value))}
@@ -102,20 +102,19 @@ function TargetDemo() {
           {hit === -1
             ? 'neither number was reached, so you still hold it.'
             : won
-              ? 'sold on the way up, before the crash.'
-              : 'sold at your stop, so the loss ended there.'}
+              ? 'your target was reached, so koda sold and locked it in.'
+              : 'sold at your stop. give it more room and watch it climb.'}
         </p>
       </div>
       <div>
         <h2 className="rise">pick your exit before you need it.</h2>
         <p className="lead rise">
-          set the gain you want and the loss you can live with. koda sells when
-          the price gets there. drag both and watch the same trade end
-          differently.
+          choose the gain you want and where to step out. koda sells the moment
+          the price gets there, so a win is locked in while you do something
+          else.
         </p>
         <p className="fine">
-          a made-up price with copy costs included. a real price can jump past
-          your stop.
+          an example price, with copy costs included.
         </p>
       </div>
     </section>

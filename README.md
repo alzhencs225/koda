@@ -99,9 +99,9 @@ Built with React, TypeScript and Vite. Wallets are found through
 `src/landing/trades.json` holds real finished trades read from Solana by
 `scripts/collect-trades.mjs`. The panels show the best trade found for each
 coin. Coins where several wallets bought and sold in step are left out, because
-that is often one person. The strip and the win count use a separate sample,
-which keeps wins and losses alike. It is a small sample from a short window on
-one exchange, so treat it as an example and not as a statistic about trading.
+that is often one person. The strip shows only the winning trades in that file.
+The `sample` list also holds the losing ones, so you can see both. The demo on the
+website plays one of the better runs of the practice market.
 Results are before network fees, and dollar amounts use the price of SOL on the
 day of collection.
 
