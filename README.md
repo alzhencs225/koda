@@ -33,6 +33,15 @@ wallet.
 - A value chart, price lines for open trades, results by trader and a count of
   what your rules skipped
 - Pause, sell one trade or sell everything with one button
+- A market page: look up a coin and buy it yourself, with a warning when your
+  own rules would have skipped it
+- A page for each trade: its price chart, its own targets, and selling a part
+- A look at what a wallet did last before you copy it, and a track record for
+  everyone you copy
+- Skipped trades can still be bought with one click
+- A backup file, to keep your data safe or move it to another computer
+- Finished trades with the price in, the price out and the time held, which you
+  can save as a spreadsheet
 
 ## How live mode works
 
@@ -72,7 +81,7 @@ npm run dev
 ```text
 src/
   landing/      the website
-  app/          the four app screens: Autopilot, Traders, Rules, Settings
+  app/          the app screens: Autopilot, Market, Traders, Rules, Settings
   components/   small pieces both of them use
   engine/       copying, rules and the practice market, with no React in it
   live/         reading real wallets and prices
@@ -100,7 +109,8 @@ day of collection.
 
 Everything is saved in your browser under `koda_state_v4`. There is no koda
 server. In live mode, the wallet addresses you copy are sent to the Solana
-connection, and the coins involved are looked up on DexScreener.
+connection. The coins involved, and anything you type into the market search, are
+looked up on DexScreener.
 
 ## Not financial advice, and non-custodial
 

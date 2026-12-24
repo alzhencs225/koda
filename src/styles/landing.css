@@ -582,6 +582,114 @@
   color: var(--night);
 }
 
+/* -------------------------------------------------------------- Targets */
+
+.target-band {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: clamp(40px, 7vw, 90px);
+  padding-top: 0;
+}
+
+.target-band .fine {
+  margin-top: 16px;
+}
+
+.target-demo {
+  display: grid;
+  gap: 18px;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--deep);
+}
+
+.target-plot {
+  position: relative;
+  height: 240px;
+}
+
+.target-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.target-plot svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+.target-plot polyline {
+  fill: none;
+  stroke: var(--moon);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.target-plot .later {
+  stroke: var(--edge);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+}
+
+.target-plot line {
+  stroke: var(--gain);
+  stroke-width: 1.5;
+}
+
+.target-plot .down {
+  stroke: var(--loss);
+}
+
+.target-dot {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border: 3px solid var(--deep);
+  border-radius: 50%;
+  background: var(--loss);
+  transition:
+    left 0.45s var(--ease),
+    top 0.45s var(--ease);
+}
+
+.target-dot.won {
+  background: var(--gain);
+}
+
+.target-demo label {
+  display: grid;
+  grid-template-columns: 10.5em 1fr;
+  align-items: center;
+  gap: 14px;
+}
+
+.target-demo b {
+  font-variant-numeric: tabular-nums;
+}
+
+.target-demo input {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--moon);
+  cursor: grab;
+}
+
+.target-result {
+  padding: 18px 22px;
+  border-radius: 20px;
+  background: var(--raised);
+}
+
+.target-result strong {
+  display: block;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
 /* ----------------------------------------------------------------- Crew */
 
 .crew ul {
@@ -910,6 +1018,11 @@
     display: none;
   }
 
+  /* Two short lines, so it stays clear of the "they sell" label. */
+  .landing .hero-note {
+    max-width: 10.5em;
+  }
+
   .lake-labels {
     font-size: 25px;
   }
@@ -942,6 +1055,7 @@
   .demo-window,
   .rules-band,
   .agree-band,
+  .target-band,
   .mode-cards,
   .questions {
     grid-template-columns: minmax(0, 1fr);
@@ -965,8 +1079,18 @@
     gap: 0 12px;
   }
 
-  .agree {
+  .agree,
+  .target-demo {
     padding: 18px;
+  }
+
+  .target-demo label {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .target-band > :last-child {
+    order: -1;
   }
 
   .agree-crew .face {

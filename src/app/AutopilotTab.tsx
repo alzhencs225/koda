@@ -4,14 +4,12 @@ import {
   openPositions,
   resultOf,
   saleValue,
-  sellPosition,
   STARTING_CASH_USD,
   totalValue,
-  withPrice,
 } from '../engine/account'
-import { fetchQuotes } from '../live/services'
 import { updateAccount } from '../state/store'
-import type { Account, Mode, Position } from '../types/koda'
+import { fetchQuotes } from '../live/services'
+import type { Account, ActivityItem, Mode, Position } from '../types/koda'
 import {
   formatSignedPercent,
   formatSignedUsd,
@@ -21,8 +19,11 @@ import {
 } from '../utils/format'
 import { useGlide } from '../utils/motion'
 import ActivityList from './ActivityList'
+import BuyDialog from './BuyDialog'
+import type { PickedCoin } from './BuyDialog'
 import Insights from './Insights'
-import OpenTrades from './OpenTrades'
+import { NO_PRICE, sellNow } from './sellNow'
+import Trades from './Trades'
 import type { LiveStatus } from './useAutopilot'
 import ValueChart from './ValueChart'
 
@@ -30,31 +31,22 @@ interface AutopilotTabProps {
   mode: Mode
   account: Account
   status: LiveStatus
+  /** Practice only: how fast the made-up market moves. */
+  speed: number
+  onSpeed: (speed: number) => void
 }
 
-/** Sells at a fresh price in live mode, since the last one may be old. */
-async function sell(mode: Mode, positions: Position[]) {
-  const mints = [...new Set(positions.map((position) => position.coinId))]
-  const quotes = mode === 'live' ? await fetchQuotes(mints) : {}
-  if (mode === 'live' && mints.some((mint) => !quotes[mint])) {
-    throw new Error('no price')
-  }
+const SPEEDS = [1, 2, 5]
 
-  const now = new Date().toISOString()
-  updateAccount(mode, (account) => {
-    const coins = { ...account.coins }
-    for (const [mint, quote] of Object.entries(quotes)) {
-      coins[mint] = withPrice(coins[mint], quote)
-    }
-    return positions.reduce(
-      (current, { id }) => sellPosition(current, id, now, 'you sold it'),
-      { ...account, coins },
-    )
-  })
-}
-
-function AutopilotTab({ mode, account, status }: AutopilotTabProps) {
+function AutopilotTab({
+  mode,
+  account,
+  status,
+  speed,
+  onSpeed,
+}: AutopilotTabProps) {
   const [sellingAll, setSellingAll] = useState(false)
+  const [buying, setBuying] = useState<PickedCoin | null>(null)
   const [sellError, setSellError] = useState<string | null>(null)
 
   const { autopilot, follows } = account
@@ -70,13 +62,22 @@ function AutopilotTab({ mode, account, status }: AutopilotTabProps) {
   const shownValue = useGlide(value)
   const change = value - STARTING_CASH_USD
 
+  async function handleBuySkipped({ coinId }: ActivityItem) {
+    if (!coinId) return
+    setSellError(null)
+    try {
+      const quote =
+        account.coins[coinId] ?? (await fetchQuotes([coinId]))[coinId]
+      if (!quote) throw new Error('no price')
+      setBuying({ id: coinId, quote })
+    } catch {
+      setSellError('could not get a price for that coin. try again in a moment.')
+    }
+  }
+
   function handleSell(positions: Position[]) {
     setSellError(null)
-    sell(mode, positions).catch(() =>
-      setSellError(
-        'could not get a fresh price, so nothing was sold. try again in a moment.',
-      ),
-    )
+    sellNow(mode, positions).catch(() => setSellError(NO_PRICE))
   }
 
   return (
@@ -84,8 +85,10 @@ function AutopilotTab({ mode, account, status }: AutopilotTabProps) {
       <section className="cockpit" aria-label="overview">
         <div className="cockpit-top">
           <div>
-            <p>total value,{' '}
-              {mode === 'live' ? 'live with pretend cash' : 'practice cash'}</p>
+            <p>
+              total value,{' '}
+              {mode === 'live' ? 'live with pretend cash' : 'practice cash'}
+            </p>
             <h1>{formatUsd(shownValue)}</h1>
             <p>
               <span className={toneOf(change)}>
@@ -95,7 +98,7 @@ function AutopilotTab({ mode, account, status }: AutopilotTabProps) {
               since you started
             </p>
           </div>
-          {follows.length === 0 ? (
+          {follows.length === 0 && open.length === 0 && !autopilot ? (
             <a className="button primary large" href="#/app/traders">
               pick a trader
             </a>
@@ -134,10 +137,24 @@ function AutopilotTab({ mode, account, status }: AutopilotTabProps) {
           </div>
         </dl>
 
-        <p className="cockpit-status" role="status">
+        <div className="cockpit-status">
           <span className={autopilot ? 'beacon on' : 'beacon'} />
-          {describe(mode, account, status)}
-        </p>
+          <p role="status">{describe(mode, account, status)}</p>
+          {mode === 'practice' && (
+            <div className="chips small" role="group" aria-label="market speed">
+              {SPEEDS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={speed === option}
+                  onClick={() => onSpeed(option)}
+                >
+                  {option}x
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {sellError && (
@@ -147,18 +164,26 @@ function AutopilotTab({ mode, account, status }: AutopilotTabProps) {
       )}
 
       <div className="split">
-        <OpenTrades
+        <Trades
           mode={mode}
           account={account}
           positions={open}
           onSell={handleSell}
           onSellAll={() => setSellingAll(true)}
         />
-        <ActivityList items={account.activity} />
+        <ActivityList items={account.activity} onBuy={handleBuySkipped} />
       </div>
 
       <Insights account={account} />
 
+      {buying && (
+        <BuyDialog
+          mode={mode}
+          account={account}
+          coin={buying}
+          onClose={() => setBuying(null)}
+        />
+      )}
       {sellingAll && (
         <ConfirmDialog
           title="sell everything?"
@@ -180,10 +205,18 @@ function describe(mode: Mode, account: Account, status: LiveStatus): string {
   const names = account.follows
     .filter((follow) => follow.active)
     .map((follow) => follow.name)
-  if (names.length === 0) return 'you are not copying anyone right now.'
-  if (!account.autopilot) return 'paused. nothing is bought or sold.'
+  if (names.length === 0 && openPositions(account).length === 0) {
+    return 'you are not copying anyone right now.'
+  }
+  if (!account.autopilot) return 'paused. nothing is bought or sold for you.'
 
-  const copying = `copying ${listNames(names)} while this page is open.`
+  const copying =
+    names.length === 0
+      ? 'watching your open trades while this page is open.'
+      : `copying ${listNames(names)} while this page is open.`
+  if (status.elsewhere) {
+    return 'autopilot is running in another koda tab. it moves here when you close that one.'
+  }
   if (mode === 'practice') return copying
   if (status.problem) {
     return `${copying} the last check failed (${status.problem}), trying again soon.`

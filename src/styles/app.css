@@ -297,12 +297,15 @@
 }
 
 .app-main .cockpit-status {
-  max-width: none;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 14px 28px;
   background: var(--raised);
+}
+
+.cockpit-status p {
+  flex: 1;
 }
 
 .beacon {
@@ -492,6 +495,342 @@
   gap: 8px;
 }
 
+/* The part of a trade you click to open it. */
+.link {
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 4px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+
+.link::after {
+  display: none;
+}
+
+.link:hover {
+  color: var(--moon);
+  transform: none;
+}
+
+.link.quiet {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.link.quiet:hover {
+  color: var(--moon);
+}
+
+.targets {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.trades-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.activity + .small-button,
+.list-foot {
+  margin-top: 14px;
+}
+
+.list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* --------------------------------------------------- Market and tickets */
+
+.market-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.market-tools input {
+  flex: 1 1 240px;
+  max-width: 420px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--deep);
+}
+
+.market-tools input::placeholder,
+.chip-input input::placeholder {
+  color: var(--mist);
+}
+
+.coin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 8em auto;
+  align-items: center;
+  gap: 20px;
+  padding-block: 14px;
+}
+
+.coin strong {
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.coin div p,
+.coin div a {
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.coin .spark {
+  width: 100%;
+}
+
+.held {
+  margin-left: 10px;
+  color: var(--moon);
+  font-size: 0.875rem;
+}
+
+.ticket {
+  display: grid;
+  gap: 18px;
+}
+
+.app .ticket-result {
+  margin-top: -14px;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.ticket-result span {
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.ticket .facts {
+  grid-template-columns: 1fr 1fr;
+}
+
+.facts dt {
+  color: var(--mist);
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.price-chart {
+  position: relative;
+  height: 170px;
+  margin: 0;
+  border-radius: 14px;
+  background: var(--night);
+}
+
+.price-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.price-chart svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+.price-chart polygon {
+  fill: var(--moon);
+  opacity: 0.08;
+}
+
+.price-chart polyline {
+  fill: none;
+  stroke: var(--moon);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.price-chart line {
+  stroke: var(--mist);
+  stroke-dasharray: 5 6;
+}
+
+.price-chart line.profit {
+  stroke: var(--gain);
+}
+
+.price-chart line.stop {
+  stroke: var(--loss);
+}
+
+.price-tag {
+  position: absolute;
+  left: 10px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--night);
+  color: var(--mist);
+  font-size: 0.8125rem;
+  transform: translateY(-50%);
+}
+
+.price-tag.profit {
+  right: 14px;
+  left: auto;
+  color: var(--gain);
+}
+
+.price-tag.stop {
+  right: 14px;
+  left: auto;
+  color: var(--loss);
+}
+
+.price-chart-empty {
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--night);
+  color: var(--mist);
+}
+
+.target-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.target-inputs label {
+  display: grid;
+  gap: 6px;
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.target-inputs .chip-input {
+  color: var(--ink);
+}
+
+.sell-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.sell-row button {
+  flex-direction: column;
+  padding: 10px 8px;
+  border-radius: var(--radius);
+}
+
+.sell-row span {
+  color: var(--mist);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.heads-up {
+  padding: 14px 16px;
+  border: 1px solid var(--moon);
+  border-radius: var(--radius);
+}
+
+.heads-up p {
+  color: var(--mist);
+}
+
+.toast-area {
+  position: fixed;
+  z-index: 3;
+  right: 20px;
+  bottom: 20px;
+}
+
+.toast {
+  display: flex;
+  gap: 18px;
+  padding: 14px 20px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--raised);
+  text-decoration: none;
+}
+
+.trader-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ticket h3 {
+  margin-bottom: 12px;
+  font-size: 1.0625rem;
+}
+
+.wallet-look {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.look-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.look-list li {
+  display: grid;
+  grid-template-columns: 1fr auto 6em;
+  gap: 16px;
+  padding-block: 10px;
+}
+
+.look-list a {
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.look-list b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.crash {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 18vh 20px;
+}
+
 /* -------------------------------------------------------------- Traders */
 
 .trader-grid {
@@ -576,6 +915,10 @@
   border-radius: 20px;
   background: var(--deep);
   color: var(--ink);
+}
+
+.dialog h2:focus {
+  outline: none;
 }
 
 .dialog::backdrop {
@@ -776,7 +1119,8 @@ section > .error,
   }
 
   .tabs a {
-    padding-inline: 12px;
+    padding-inline: 8px;
+    font-size: 0.9375rem;
   }
 
   .app-main {
@@ -815,8 +1159,25 @@ section > .error,
   }
 
   .app-main .cockpit-status {
-  max-width: none;
     padding: 14px 20px;
+  }
+
+  .toast-area {
+    right: 12px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .paste-row:has(button + button) {
+    flex-wrap: wrap;
+  }
+
+  .paste-row:has(button + button) input {
+    flex-basis: 100%;
+  }
+
+  .coin {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 14px;
   }
 
   .panel {
@@ -854,7 +1215,8 @@ section > .error,
 @media (prefers-reduced-motion: no-preference) {
   .trade,
   .event,
-  .follow {
+  .follow,
+  .toast {
     animation: slide-in 0.5s var(--ease) backwards;
   }
 

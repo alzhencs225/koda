@@ -12,6 +12,7 @@ import { updateAccount } from '../state/store'
 import type { Account, Follow, Mode } from '../types/koda'
 import { formatSignedUsd, toneOf } from '../utils/format'
 import CopyDialog from './CopyDialog'
+import TraderDialog from './TraderDialog'
 import { describeSize } from './describeSize'
 import TraderPicker from './TraderPicker'
 
@@ -22,6 +23,8 @@ interface TradersTabProps {
 
 function TradersTab({ mode, account }: TradersTabProps) {
   const [editing, setEditing] = useState<Follow | null>(null)
+  const [viewingId, setViewingId] = useState<string | null>(null)
+  const viewing = account.follows.find((item) => item.id === viewingId)
   const [removing, setRemoving] = useState<Follow | null>(null)
 
   function record(follow: Follow) {
@@ -67,7 +70,13 @@ function TradersTab({ mode, account }: TradersTabProps) {
                   />
                   <TraderFace id={follow.id} />
                   <div>
-                    <strong>{follow.name}</strong>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => setViewingId(follow.id)}
+                    >
+                      {follow.name}
+                    </button>
                     <p>
                       {!follow.active && 'paused, no new buys. '}
                       {describeSize(follow)},{' '}
@@ -122,6 +131,14 @@ function TradersTab({ mode, account }: TradersTabProps) {
         />
       </section>
 
+      {viewing && (
+        <TraderDialog
+          mode={mode}
+          account={account}
+          follow={viewing}
+          onClose={() => setViewingId(null)}
+        />
+      )}
       {editing && (
         <CopyDialog
           follow={editing}
@@ -143,7 +160,7 @@ function TradersTab({ mode, account }: TradersTabProps) {
               ? 'you have no open trades with them.'
               : `your ${stillOpen} open ${
                   stillOpen === 1 ? 'trade stays' : 'trades stay'
-                } open. they will no longer sell on their own, so you decide when.`}
+                } open. they no longer sell when ${removing.name} does, so you decide when.`}
           </p>
         </ConfirmDialog>
       )}

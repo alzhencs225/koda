@@ -9,6 +9,7 @@ import LakeScene from './LakeScene'
 import LiveDemo from './LiveDemo'
 import RealTrades from './RealTrades'
 import RulesDemo from './RulesDemo'
+import TargetDemo from './TargetDemo'
 import TradeStory from './TradeStory'
 
 const PROMISE =
@@ -158,6 +159,8 @@ function LandingPage() {
         </section>
 
         <AgreeDemo />
+
+        <TargetDemo />
 
         <section className="band crew">
           <h2 className="rise">meet the practice crew.</h2>

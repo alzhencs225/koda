@@ -5,12 +5,15 @@ import './styles/base.css'
 import './styles/landing.css'
 import './styles/app.css'
 import App from './App.tsx'
+import CrashScreen from './components/CrashScreen'
 import { trackPointer } from './utils/motion'
 
 trackPointer()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <CrashScreen>
+      <App />
+    </CrashScreen>
   </StrictMode>,
 )

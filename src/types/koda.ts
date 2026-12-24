@@ -84,6 +84,8 @@ export interface ActivityItem {
   facts?: BuyFacts
   /** Only for sales. */
   resultUsd?: number
+  /** Only for skipped buys, so you can still buy the coin yourself. */
+  coinId?: string
   /** The trader's own transaction. Only in live mode. */
   signature?: string
 }
@@ -99,11 +101,20 @@ export interface Position {
   entryPriceUsd: number
   exitPriceUsd?: number
   closedAt?: string
+  /** Targets for this trade only. They win over the trader's targets. */
+  takeProfitPct?: number
+  stopLossPct?: number
 }
 
 export interface ValuePoint {
   at: string
   valueUsd: number
+}
+
+/** When to sell on its own, in percent. 0 means off. */
+export interface Targets {
+  takeProfitPct: number
+  stopLossPct: number
 }
 
 /** Practice and live each have their own account, so they never mix. */

@@ -12,28 +12,79 @@ const LIVE_RETRY_MS = 30_000
 export interface LiveStatus {
   checkedAt: string | null
   problem: string | null
+  /** Another tab is already running autopilot, so this one waits. */
+  elsewhere: boolean
+}
+
+/** Missing in very old browsers and on pages without https. */
+const CAN_TAKE_TURNS = 'locks' in navigator
+
+function useVisible(): boolean {
+  const [visible, setVisible] = useState(!document.hidden)
+  useEffect(() => {
+    const read = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', read)
+    return () => document.removeEventListener('visibilitychange', read)
+  }, [])
+  return visible
+}
+
+/**
+ * True when this tab may run autopilot. Two tabs would copy every trade twice,
+ * so the browser gives the turn to one tab and passes it on when that closes.
+ */
+function useTurn(wanted: boolean): boolean {
+  const [mine, setMine] = useState(false)
+  useEffect(() => {
+    if (!wanted || !CAN_TAKE_TURNS) return
+    const waiting = new AbortController()
+    let finish = () => {}
+    navigator.locks
+      .request('koda-autopilot', { signal: waiting.signal }, () => {
+        if (waiting.signal.aborted) return
+        setMine(true)
+        return new Promise<void>((resolve) => {
+          finish = resolve
+        })
+      })
+      // Stopping before it was our turn also ends up here.
+      .catch(() => {})
+    return () => {
+      waiting.abort()
+      finish()
+      setMine(false)
+    }
+  }, [wanted])
+  return wanted && (mine || !CAN_TAKE_TURNS)
 }
 
 /** Runs the account that is on screen for as long as autopilot is on. */
-export function useAutopilot(mode: Mode, running: boolean): LiveStatus {
+export function useAutopilot(
+  mode: Mode,
+  running: boolean,
+  speed: number,
+): LiveStatus {
   const [status, setStatus] = useState<LiveStatus>({
     checkedAt: null,
     problem: null,
+    elsewhere: false,
   })
+  const visible = useVisible()
+  // The practice market stands still in the background. Live keeps going.
+  const myTurn = useTurn(running && (mode === 'live' || visible))
 
   useEffect(() => {
-    if (!running || mode !== 'practice') return
+    if (!myTurn || mode !== 'practice') return
     const timer = setInterval(() => {
-      if (document.hidden) return
       updateAccount('practice', (account) =>
         practiceStep(account, new Date().toISOString()),
       )
-    }, PRACTICE_STEP_MS)
+    }, PRACTICE_STEP_MS / speed)
     return () => clearInterval(timer)
-  }, [mode, running])
+  }, [mode, myTurn, speed])
 
   useEffect(() => {
-    if (!running || mode !== 'live') return
+    if (!myTurn || mode !== 'live') return
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
 
@@ -45,7 +96,7 @@ export function useAutopilot(mode: Mode, running: boolean): LiveStatus {
         if (stopped) return
         const now = new Date().toISOString()
         updateAccount('live', (account) => applyNews(account, news, now))
-        setStatus({ checkedAt: now, problem: null })
+        setStatus({ checkedAt: now, problem: null, elsewhere: false })
       } catch (error) {
         if (stopped) return
         wait = LIVE_RETRY_MS
@@ -63,7 +114,7 @@ export function useAutopilot(mode: Mode, running: boolean): LiveStatus {
       stopped = true
       clearTimeout(timer)
     }
-  }, [mode, running])
+  }, [mode, myTurn])
 
-  return status
+  return { ...status, elsewhere: running && visible && !myTurn }
 }

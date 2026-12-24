@@ -5,6 +5,7 @@ import { COPY_GAP } from '../engine/account'
 import { resetAccount, update } from '../state/store'
 import type { Mode } from '../types/koda'
 import { checkRpcUrl } from '../utils/validation'
+import Backup from './Backup'
 import WalletConnectBar from './WalletConnectBar'
 
 interface SettingsTabProps {
@@ -92,9 +93,10 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
         <h2>your data</h2>
         <p>
           everything is saved in this browser. in live mode, the wallets you
-          copy are looked up through the solana connection above, and coin
-          prices come from dexscreener.
+          copy are looked up through the solana connection above. coin prices
+          and searches go to dexscreener.
         </p>
+        <Backup />
       </section>
 
       {confirming && (

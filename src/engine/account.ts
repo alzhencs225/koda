@@ -6,6 +6,8 @@ import type {
   Follow,
   Position,
   Reason,
+  Targets,
+  ValuePoint,
 } from '../types/koda'
 import { formatCompactUsd } from '../utils/format'
 import { checkCoinRules, DEFAULT_RULES } from './rules'
@@ -16,6 +18,8 @@ export const STARTING_CASH_USD = 1_000
 export const MAX_ACTIVITY = 100
 export const MAX_HISTORY = 240
 export const MAX_TRAIL = 40
+/** Older finished trades are dropped, so saving stays fast and possible. */
+export const MAX_FINISHED = 2_000
 
 /**
  * A copy always lands after the original, usually at a worse price. Every
@@ -27,6 +31,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Buys of the same coin count as agreeing when they are this close. */
 const AGREE_MS = 60 * 60 * 1000
+
+/** Stands in for a trader on the coins you buy yourself. */
+export const YOU = 'you'
 
 /** Copies smaller than this are not worth making. */
 export const MIN_COPY_USD = 1
@@ -93,11 +100,19 @@ export function lossToday(account: Account, now: string): number {
   return Math.max(0, -result)
 }
 
+/** Keeps every other point of a full history, plus the first and the last. */
+function thin(history: ValuePoint[]): ValuePoint[] {
+  if (history.length <= MAX_HISTORY) return history
+  return history.filter(
+    (_, index) => index % 2 === 0 || index === history.length - 1,
+  )
+}
+
 export function recordValue(account: Account, now: string): Account {
   const point = { at: now, valueUsd: totalValue(account) }
   return {
     ...account,
-    history: [...account.history, point].slice(-MAX_HISTORY),
+    history: thin([...account.history, point]),
   }
 }
 
@@ -111,6 +126,17 @@ export function withPrice(
 }
 
 // ----------------------------------------------------------------- Selling
+
+/** Positions are newest first, so the extra ones at the end go. */
+function dropOldest(positions: Position[]): Position[] {
+  if (positions.length <= MAX_FINISHED) return positions
+  let finished = 0
+  return positions.filter((item) => {
+    if (!item.closedAt) return true
+    finished += 1
+    return finished <= MAX_FINISHED
+  })
+}
 
 /** Sells one position. Does nothing if it is missing or already sold. */
 export function sellPosition(
@@ -130,10 +156,12 @@ export function sellPosition(
     {
       ...account,
       cashUsd: account.cashUsd + returned,
-      positions: account.positions.map((item) =>
-        item.id === positionId
-          ? { ...item, exitPriceUsd, closedAt: now }
-          : item,
+      positions: dropOldest(
+        account.positions.map((item) =>
+          item.id === positionId
+            ? { ...item, exitPriceUsd, closedAt: now }
+            : item,
+        ),
       ),
     },
     {
@@ -150,20 +178,69 @@ export function sellPosition(
   )
 }
 
+/** Sells a share of a position, from 0 to 1. The rest stays open. */
+export function sellShare(
+  account: Account,
+  positionId: string,
+  share: number,
+  now: string,
+  reason: string,
+): Account {
+  const position = account.positions.find((item) => item.id === positionId)
+  if (!position || position.closedAt || share <= 0) return account
+
+  const soldUsd = position.sizeUsd * share
+  const restUsd = position.sizeUsd - soldUsd
+  if (restUsd < MIN_COPY_USD) {
+    const tiny = 'you sold it all, because the rest would be tiny'
+    return sellPosition(account, positionId, now, share < 1 ? tiny : reason)
+  }
+
+  // The sold part becomes its own trade, so its result is counted right.
+  const parts = account.positions.filter((item) =>
+    item.id.startsWith(`${positionId}~`),
+  ).length
+  const part = { ...position, id: `${positionId}~${parts + 1}`, sizeUsd: soldUsd }
+  const positions = account.positions.flatMap((item) =>
+    item.id === positionId ? [{ ...item, sizeUsd: restUsd }, part] : [item],
+  )
+  return sellPosition({ ...account, positions }, part.id, now, reason)
+}
+
+/** A trade's own targets, or the ones you set for its trader. */
+export function targetsOf(account: Account, position: Position): Targets {
+  const follow = account.follows.find((item) => item.id === position.followId)
+  return {
+    takeProfitPct: position.takeProfitPct ?? follow?.takeProfitPct ?? 0,
+    stopLossPct: position.stopLossPct ?? follow?.stopLossPct ?? 0,
+  }
+}
+
+export function setTargets(
+  account: Account,
+  positionId: string,
+  { takeProfitPct, stopLossPct }: Targets,
+): Account {
+  return {
+    ...account,
+    positions: account.positions.map((item) =>
+      item.id === positionId ? { ...item, takeProfitPct, stopLossPct } : item,
+    ),
+  }
+}
+
 /** Sells anything that reached its take profit or stop loss. */
 export function applyTargets(account: Account, now: string): Account {
   return openPositions(account).reduce((current, position) => {
-    const follow = current.follows.find((item) => item.id === position.followId)
-    if (!follow) return current
-
+    const { takeProfitPct, stopLossPct } = targetsOf(current, position)
     const change =
       (saleValue(current, position) / position.sizeUsd - 1) * 100
-    if (follow.takeProfitPct > 0 && change >= follow.takeProfitPct) {
-      const reason = `reached your +${follow.takeProfitPct}% take profit`
+    if (takeProfitPct > 0 && change >= takeProfitPct) {
+      const reason = `reached your +${takeProfitPct}% take profit`
       return sellPosition(current, position.id, now, reason)
     }
-    if (follow.stopLossPct > 0 && change <= -follow.stopLossPct) {
-      const reason = `reached your -${follow.stopLossPct}% stop loss`
+    if (stopLossPct > 0 && change <= -stopLossPct) {
+      const reason = `reached your -${stopLossPct}% stop loss`
       return sellPosition(current, position.id, now, reason)
     }
     return current
@@ -339,6 +416,7 @@ export function traderBought(
       ? [{ topic: 'copied', text: 'passed all of your rules' }]
       : skipped,
     facts,
+    coinId: copied ? undefined : buy.coinId,
     signature: buy.signature,
   })
   if (!copied) return next
@@ -358,6 +436,56 @@ export function traderBought(
     cashUsd: next.cashUsd - size,
     positions: [position, ...next.positions],
   }
+}
+
+/** Why you cannot buy for this amount, or null when you can. */
+export function checkOwnBuy(account: Account, sizeUsd: number): string | null {
+  if (sizeUsd < MIN_COPY_USD) {
+    return `spend at least ${formatCompactUsd(MIN_COPY_USD)}.`
+  }
+  if (sizeUsd > account.cashUsd) return 'that is more than your cash.'
+  return null
+}
+
+/** Buys a coin you picked yourself. Your rules only decide about copies. */
+export function buyCoin(
+  account: Account,
+  id: string,
+  coinId: string,
+  sizeUsd: number,
+  targets: Targets,
+  now: string,
+): Account {
+  const coin = account.coins[coinId]
+  if (!coin || checkOwnBuy(account, sizeUsd)) return account
+
+  const position: Position = {
+    id,
+    followId: YOU,
+    traderName: YOU,
+    coinId,
+    symbol: coin.symbol,
+    openedAt: now,
+    sizeUsd,
+    entryPriceUsd: coin.priceUsd * (1 + COPY_GAP),
+    ...targets,
+  }
+  return addActivity(
+    {
+      ...account,
+      cashUsd: account.cashUsd - sizeUsd,
+      positions: [position, ...account.positions],
+    },
+    {
+      id: `buy-${id}`,
+      at: now,
+      outcome: 'copied',
+      traderName: YOU,
+      symbol: coin.symbol,
+      amountUsd: sizeUsd,
+      reasons: [{ topic: 'own pick', text: 'you picked this one' }],
+    },
+  )
 }
 
 // ----------------------------------------------------------------- Follows

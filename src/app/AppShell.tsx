@@ -1,23 +1,39 @@
-import { useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import Wordmark from '../components/Wordmark'
+import { STARTING_CASH_USD, totalValue } from '../engine/account'
 import { resetAccount, update, useKoda } from '../state/store'
 import type { Mode } from '../types/koda'
+import { formatSignedUsd } from '../utils/format'
 import type { Tab } from '../utils/useRoute'
 import AutopilotTab from './AutopilotTab'
+import MarketTab from './MarketTab'
 import RulesTab from './RulesTab'
 import SettingsTab from './SettingsTab'
+import Toast from './Toast'
 import TradersTab from './TradersTab'
 import { useAutopilot } from './useAutopilot'
 import Welcome from './Welcome'
 
-const TABS: Tab[] = ['autopilot', 'traders', 'rules', 'settings']
+const TABS: Tab[] = ['autopilot', 'market', 'traders', 'rules', 'settings']
 const MODES: Mode[] = ['practice', 'live']
 
 function AppShell({ tab }: { tab: Tab }) {
   const { state, damaged, saveFailed } = useKoda()
   const { mode } = state
   const account = state[mode]
-  const liveStatus = useAutopilot(mode, account.autopilot)
+  const [speed, setSpeed] = useState(1)
+  const liveStatus = useAutopilot(mode, account.autopilot, speed)
+
+  // Shows how you are doing in the browser tab while autopilot runs.
+  const change = formatSignedUsd(totalValue(account) - STARTING_CASH_USD)
+  useEffect(() => {
+    if (!account.autopilot) return
+    const title = document.title
+    document.title = `${change} | koda.gg`
+    return () => {
+      document.title = title
+    }
+  }, [account.autopilot, change])
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -78,14 +94,24 @@ function AppShell({ tab }: { tab: Tab }) {
           (isNew ? (
             <Welcome mode={mode} />
           ) : (
-            <AutopilotTab mode={mode} account={account} status={liveStatus} />
+            <AutopilotTab
+              mode={mode}
+              account={account}
+              status={liveStatus}
+              speed={speed}
+              onSpeed={setSpeed}
+            />
           ))}
+        {tab === 'market' && <MarketTab mode={mode} account={account} />}
         {tab === 'traders' && <TradersTab mode={mode} account={account} />}
         {tab === 'rules' && <RulesTab mode={mode} account={account} />}
         {tab === 'settings' && (
           <SettingsTab mode={mode} rpcUrl={state.rpcUrl} />
         )}
       </main>
+      {tab !== 'autopilot' && (
+        <Toast key={`toast-${mode}`} latest={account.activity[0]} />
+      )}
     </div>
   )
 }

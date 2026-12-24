@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { createAccount } from '../engine/account'
 import type { Account, AppState, Mode } from '../types/koda'
-import { loadState, saveState } from './storage'
+import { loadState, saveState, STORAGE_KEY } from './storage'
 
 interface Snapshot {
   state: AppState
@@ -34,6 +34,14 @@ export function updateAccount(
     return account === state[mode] ? state : { ...state, [mode]: account }
   })
 }
+
+// Another koda tab saved something. Show the same thing here, so the two never
+// overwrite each other with old data.
+addEventListener('storage', (event) => {
+  if (event.key !== STORAGE_KEY && event.key !== null) return
+  const loaded = loadState()
+  if (!loaded.damaged) publish({ ...snapshot, ...loaded })
+})
 
 /** Starts one account over. The other mode and the settings stay. */
 export function resetAccount(mode: Mode) {

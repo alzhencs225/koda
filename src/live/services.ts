@@ -8,6 +8,7 @@ export const PUBLIC_RPC_URL = 'https://solana-rpc.publicnode.com'
 
 const PRICE_URL = 'https://api.dexscreener.com/tokens/v1/solana'
 const POOLS_URL = 'https://api.dexscreener.com/token-pairs/v1/solana'
+const SEARCH_URL = 'https://api.dexscreener.com/latest/dex/search'
 const MAX_COINS_PER_REQUEST = 30
 const TIMEOUT_MS = 12_000
 
@@ -73,6 +74,7 @@ export function fetchTransaction(
 export type CoinQuote = Omit<Coin, 'trail'>
 
 interface Pair {
+  chainId?: string
   baseToken?: { address?: string; symbol?: string }
   priceUsd?: string
   liquidity?: { usd?: number }
@@ -84,6 +86,7 @@ interface Pair {
 export function readQuotes(pairs: Pair[]): Record<string, CoinQuote> {
   const quotes: Record<string, CoinQuote> = {}
   for (const pair of pairs) {
+    if (pair.chainId && pair.chainId !== 'solana') continue
     const mint = pair.baseToken?.address
     const priceUsd = Number(pair.priceUsd)
     if (!mint || !Number.isFinite(priceUsd) || priceUsd <= 0) continue
@@ -125,4 +128,15 @@ export async function fetchQuotes(
     }),
   )
   return quotes
+}
+
+/** Finds Solana coins by name or address. Different coins can share a name. */
+export async function searchCoins(
+  text: string,
+): Promise<Record<string, CoinQuote>> {
+  const query = new URLSearchParams({ q: text })
+  const answer = (await getJson(`${SEARCH_URL}?${query}`)) as {
+    pairs?: Pair[] | null
+  }
+  return readQuotes(answer.pairs ?? [])
 }

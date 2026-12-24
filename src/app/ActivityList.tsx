@@ -12,6 +12,9 @@ const FILTERS = [
 const SIGNS = { copied: '+', sold: '−', skipped: '×' }
 
 function headline(item: ActivityItem): string {
+  if (item.outcome === 'copied' && item.traderName === 'you') {
+    return `you bought ${item.symbol}`
+  }
   if (item.outcome === 'copied') {
     return `bought ${item.symbol} with ${item.traderName}`
   }
@@ -19,10 +22,21 @@ function headline(item: ActivityItem): string {
   return `skipped ${item.symbol} from ${item.traderName}`
 }
 
-function ActivityList({ items }: { items: ActivityItem[] }) {
+/** Keeps the page short on phones. */
+const FIRST = 12
+
+interface ActivityListProps {
+  items: ActivityItem[]
+  /** Buy a coin that your rules skipped. */
+  onBuy: (item: ActivityItem) => void
+}
+
+function ActivityList({ items, onBuy }: ActivityListProps) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
-  const shown =
+  const [all, setAll] = useState(false)
+  const matching =
     filter === 'all' ? items : items.filter((item) => item.outcome === filter)
+  const shown = all ? matching : matching.slice(0, FIRST)
 
   return (
     <section>
@@ -49,41 +63,62 @@ function ActivityList({ items }: { items: ActivityItem[] }) {
             : 'nothing here yet.'}
         </p>
       ) : (
-        <ol className="rows activity">
-          {shown.map((item) => (
-            <li key={item.id} className={`event ${item.outcome}`}>
-              <span className="event-sign" aria-hidden="true">
-                {SIGNS[item.outcome]}
-              </span>
-              <div>
-                <strong>{headline(item)}</strong>
-                {item.reasons.map((reason) => (
-                  <p key={reason.text}>{reason.text}</p>
-                ))}
-                <p className="event-foot">
-                  <time dateTime={item.at}>{formatTime(item.at)}</time>
-                  {item.signature && (
-                    <a
-                      href={`https://solscan.io/tx/${item.signature}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      their transaction
-                    </a>
-                  )}
-                </p>
-              </div>
-              {item.outcome === 'copied' && (
-                <p className="amount">{formatUsd(item.amountUsd)}</p>
-              )}
-              {item.resultUsd !== undefined && (
-                <p className={`amount ${toneOf(item.resultUsd) ?? ''}`}>
-                  {formatSignedUsd(item.resultUsd)}
-                </p>
-              )}
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="rows activity" tabIndex={0} aria-label="what happened">
+            {shown.map((item) => (
+              <li key={item.id} className={`event ${item.outcome}`}>
+                <span className="event-sign" aria-hidden="true">
+                  {SIGNS[item.outcome]}
+                </span>
+                <div>
+                  <strong>{headline(item)}</strong>
+                  {item.reasons.map((reason) => (
+                    <p key={reason.text}>{reason.text}</p>
+                  ))}
+                  <p className="event-foot">
+                    <time dateTime={item.at}>{formatTime(item.at)}</time>
+                    {item.signature && (
+                      <a
+                        href={`https://solscan.io/tx/${item.signature}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        their transaction
+                      </a>
+                    )}
+                    {item.outcome === 'skipped' && item.coinId && (
+                      <button
+                        type="button"
+                        className="link quiet"
+                        aria-label={`buy anyway: ${item.symbol}`}
+                        onClick={() => onBuy(item)}
+                      >
+                        buy anyway
+                      </button>
+                    )}
+                  </p>
+                </div>
+                {item.outcome === 'copied' && (
+                  <p className="amount">{formatUsd(item.amountUsd)}</p>
+                )}
+                {item.resultUsd !== undefined && (
+                  <p className={`amount ${toneOf(item.resultUsd) ?? ''}`}>
+                    {formatSignedUsd(item.resultUsd)}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+          {matching.length > shown.length && (
+            <button
+              type="button"
+              className="small-button"
+              onClick={() => setAll(true)}
+            >
+              show all {matching.length}
+            </button>
+          )}
+        </>
       )}
     </section>
   )

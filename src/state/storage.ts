@@ -143,6 +143,7 @@ const isActivityItem = shape<ActivityItem>({
   reasons: listOf(shape<Reason>({ topic: isText, text: isText })),
   facts: optional(isFacts),
   resultUsd: optional(isNumber),
+  coinId: optional(isText),
   signature: optional(isText),
 })
 
@@ -157,6 +158,8 @@ const isPosition = shape<Position>({
   entryPriceUsd: isAmount,
   exitPriceUsd: optional(isAmount),
   closedAt: optional(isText),
+  takeProfitPct: optional(isAmount),
+  stopLossPct: optional(isAmount),
 })
 
 const isCoin = shape<Coin>({
@@ -190,7 +193,7 @@ const isAccount = shape<Account>({
   cursors: recordOf(isText),
 })
 
-const isAppState = shape<AppState>({
+export const isAppState = shape<AppState>({
   version: (value) => value === STATE_VERSION,
   mode: oneOf('practice', 'live'),
   rpcUrl: isText,

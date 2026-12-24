@@ -10,6 +10,7 @@ interface DialogProps {
 /** A modal window. Render it only while it should be open. */
 function Dialog({ title, onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
 
   useEffect(() => {
@@ -17,6 +18,9 @@ function Dialog({ title, onClose, children }: DialogProps) {
     if (!dialog) return
     const opener = document.activeElement
     if (!dialog.open) dialog.showModal()
+    // Start at the top. The browser would pick the first button, however far down.
+    titleRef.current?.focus({ preventScroll: true })
+    dialog.scrollTop = 0
     return () => {
       if (opener instanceof HTMLElement) opener.focus()
     }
@@ -32,7 +36,9 @@ function Dialog({ title, onClose, children }: DialogProps) {
         onClose()
       }}
     >
-      <h2 id={titleId}>{title}</h2>
+      <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+        {title}
+      </h2>
       {children}
     </dialog>
   )

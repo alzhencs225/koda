@@ -8,6 +8,7 @@ import type { Follow, Mode } from '../types/koda'
 import { shortAddress } from '../utils/format'
 import { checkWalletAddress } from '../utils/validation'
 import CopyDialog from './CopyDialog'
+import WalletLook from './WalletLook'
 
 interface TraderPickerProps {
   mode: Mode
@@ -39,11 +40,19 @@ function TraderPicker({
   const [draft, setDraft] = useState<Follow | null>(null)
   const [address, setAddress] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [looking, setLooking] = useState<string | null>(null)
   const addressId = useId()
 
   const available = SAMPLE_TRADERS.filter(
     (trader) => !follows.some((follow) => follow.id === trader.id),
   )
+
+  function handleLook() {
+    const trimmed = address.trim()
+    const problem = checkWalletAddress(trimmed, follows)
+    setError(problem)
+    if (!problem) setLooking(trimmed)
+  }
 
   function handlePaste(event: FormEvent) {
     event.preventDefault()
@@ -98,8 +107,12 @@ function TraderPicker({
               onChange={(event) => {
                 setAddress(event.target.value)
                 setError(null)
+                setLooking(null)
               }}
             />
+            <button type="button" onClick={handleLook}>
+              look first
+            </button>
             <button type="submit" className="primary">
               copy wallet
             </button>
@@ -112,6 +125,7 @@ function TraderPicker({
             {error ??
               'koda needs the wallet address, not a username. only trades made after you add it are copied.'}
           </p>
+          {looking && <WalletLook key={looking} address={looking} />}
         </form>
       )}
 
@@ -122,6 +136,7 @@ function TraderPicker({
           onClose={() => setDraft(null)}
           onSave={(follow) => {
             setAddress('')
+            setLooking(null)
             updateAccount(mode, (account) => ({
               ...saveFollow(account, follow),
               autopilot: startsAutopilot || account.autopilot,

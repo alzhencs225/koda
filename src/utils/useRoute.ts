@@ -1,11 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
-export type Tab = 'autopilot' | 'traders' | 'rules' | 'settings'
+export type Tab = 'autopilot' | 'market' | 'traders' | 'rules' | 'settings'
 
 export type Route = { page: 'landing' } | { page: 'app'; tab: Tab }
 
-const TABS: readonly Tab[] = ['autopilot', 'traders', 'rules', 'settings']
+const TABS: readonly Tab[] = [
+  'autopilot',
+  'market',
+  'traders',
+  'rules',
+  'settings',
+]
 
 /**
  * Pages live after the # in the address, such as #/app/rules. Any static host

@@ -77,7 +77,7 @@ function RealTrades() {
                 href={`https://solscan.io/tx/${trade.buy}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`first ${trade.symbol} buy on solscan`}
+                aria-label={`first buy of ${trade.symbol} on solscan`}
               >
                 first buy
               </a>
@@ -85,7 +85,7 @@ function RealTrades() {
                 href={`https://solscan.io/tx/${trade.sell}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`last ${trade.symbol} sell on solscan`}
+                aria-label={`last sell of ${trade.symbol} on solscan`}
               >
                 last sell
               </a>

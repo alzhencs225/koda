@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
+import AmountChips from '../components/AmountChips'
 import Dialog from '../components/Dialog'
+import TargetPicker from '../components/TargetPicker'
 import type { Follow, SizeMode } from '../types/koda'
 import { parseAmount } from '../utils/validation'
 import { describeSize } from './describeSize'
@@ -21,13 +23,6 @@ const SIZES = [25, 50, 100]
 const PERCENTS = [2, 5, 10]
 const MAX_SIZE_USD = 10_000
 
-const TARGETS = [
-  { takeProfitPct: 0, stopLossPct: 50, label: 'only stop at -50%' },
-  { takeProfitPct: 50, stopLossPct: 25, label: '+50% or -25%' },
-  { takeProfitPct: 100, stopLossPct: 50, label: '+100% or -50%' },
-  { takeProfitPct: 0, stopLossPct: 0, label: 'no targets' },
-]
-
 function CopyDialog({
   follow,
   isNew = false,
@@ -37,6 +32,7 @@ function CopyDialog({
   const [draft, setDraft] = useState(follow)
   const [name, setName] = useState(follow.name)
   const [size, setSize] = useState(String(follow.sizeUsd))
+  const [targetsOk, setTargetsOk] = useState(true)
   const [percent, setPercent] = useState(String(follow.sizePct))
   const id = useId()
 
@@ -45,7 +41,7 @@ function CopyDialog({
   const sizeUsd = usesUsd ? within(size, MAX_SIZE_USD) : follow.sizeUsd
   const sizePct = usesPercent ? within(percent, 100) : follow.sizePct
   const plan =
-    sizeUsd === null || sizePct === null
+    sizeUsd === null || sizePct === null || !targetsOk
       ? null
       : { ...draft, sizeUsd, sizePct, name: name.trim() || follow.name }
 
@@ -111,7 +107,7 @@ function CopyDialog({
               onChange={setSize}
             />
           )}
-          {!plan && (
+          {(sizeUsd === null || sizePct === null) && (
             <p className="error" role="alert">
               enter {sizePct === null ? '1% to 100%' : '$1 to $10,000'}.
             </p>
@@ -150,96 +146,34 @@ function CopyDialog({
 
         <fieldset>
           <legend>sell early at a target?</legend>
-          <div className="chips">
-            {TARGETS.map((target) => (
-              <button
-                key={target.label}
-                type="button"
-                aria-pressed={
-                  draft.takeProfitPct === target.takeProfitPct &&
-                  draft.stopLossPct === target.stopLossPct
-                }
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    takeProfitPct: target.takeProfitPct,
-                    stopLossPct: target.stopLossPct,
-                  })
-                }
-              >
-                {target.label}
-              </button>
-            ))}
-          </div>
+          <TargetPicker
+            start={follow}
+            onChange={(next) => {
+              setTargetsOk(next !== null)
+              if (next) setDraft((current) => ({ ...current, ...next }))
+            }}
+          />
           <p className="fine">
             a fast crash can still skip past a stop, so keep trades small.
           </p>
         </fieldset>
 
         <p className="plan" aria-live="polite">
-          {plan ? describePlan(plan) : 'pick an amount to see your plan.'}
+          {plan
+            ? describePlan(plan)
+            : 'fix the number in red to see your plan.'}
         </p>
 
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             cancel
           </button>
-          <button
-            type="submit"
-            className="primary"
-            disabled={!plan}
-          >
+          <button type="submit" className="primary" disabled={!plan}>
             {isNew ? 'start copying' : 'save changes'}
           </button>
         </div>
       </form>
     </Dialog>
-  )
-}
-
-interface AmountChipsProps {
-  unit: '$' | '%'
-  label: string
-  options: number[]
-  value: string
-  invalid: boolean
-  onChange: (value: string) => void
-}
-
-/** A few common amounts, plus a box for any other. */
-function AmountChips({
-  unit,
-  label,
-  options,
-  value,
-  invalid,
-  onChange,
-}: AmountChipsProps) {
-  return (
-    <div className="chips">
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={parseAmount(value) === option}
-          onClick={() => onChange(String(option))}
-        >
-          {unit === '$' ? `$${option}` : `${option}%`}
-        </button>
-      ))}
-      <label className="chip-input">
-        {unit === '$' && <span aria-hidden="true">$</span>}
-        <input
-          type="text"
-          inputMode="decimal"
-          aria-label={`other ${label}`}
-          aria-invalid={invalid}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        {unit === '%' && <span aria-hidden="true">%</span>}
-      </label>
-    </div>
   )
 }
 

@@ -10,6 +10,12 @@ const compactUsd = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 })
 
+const smallUsd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumSignificantDigits: 4,
+})
+
 const dateTime = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
@@ -25,6 +31,24 @@ export function formatUsd(value: number): string {
 /** 85000 -> "$85k" */
 export function formatCompactUsd(value: number): string {
   return compactUsd.format(value).toLowerCase()
+}
+
+/** 0.000019423 -> "$0.00001942", 1234.5 -> "$1,234.50" */
+export function formatPrice(value: number): string {
+  return value >= 1 || value === 0 ? usd.format(value) : smallUsd.format(value)
+}
+
+/** How long something lasted: "under a minute", "12 min", "3 h", "2 days". */
+export function formatSpan(fromIso: string, toIso: string): string {
+  const minutes = Math.floor(
+    (new Date(toIso).getTime() - new Date(fromIso).getTime()) / 60_000,
+  )
+  if (!(minutes >= 1)) return 'under a minute'
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} h`
+  const days = Math.floor(hours / 24)
+  return days === 1 ? '1 day' : `${days} days`
 }
 
 /** 33.3 -> "+$33.30", -20 -> "-$20.00", 0 -> "$0.00" */
