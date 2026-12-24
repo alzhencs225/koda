@@ -1,0 +1,1 @@
+Simple non-custodial copy-trade web app with paper and live modes.
