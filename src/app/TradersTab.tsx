@@ -1,0 +1,153 @@
+import { useState } from 'react'
+import ConfirmDialog from '../components/ConfirmDialog'
+import Switch from '../components/Switch'
+import TraderFace from '../components/TraderFace'
+import {
+  openPositions,
+  removeFollow,
+  resultOf,
+  saveFollow,
+} from '../engine/account'
+import { updateAccount } from '../state/store'
+import type { Account, Follow, Mode } from '../types/koda'
+import { formatSignedUsd, formatUsd, toneOf } from '../utils/format'
+import CopyDialog from './CopyDialog'
+import TraderPicker from './TraderPicker'
+
+interface TradersTabProps {
+  mode: Mode
+  account: Account
+}
+
+function TradersTab({ mode, account }: TradersTabProps) {
+  const [editing, setEditing] = useState<Follow | null>(null)
+  const [removing, setRemoving] = useState<Follow | null>(null)
+
+  function record(follow: Follow) {
+    const results = account.positions
+      .filter((item) => item.followId === follow.id)
+      .flatMap((item) => resultOf(item) ?? [])
+    return {
+      count: results.length,
+      result: results.reduce((sum, result) => sum + result, 0),
+    }
+  }
+
+  const stillOpen = removing
+    ? openPositions(account).filter((item) => item.followId === removing.id)
+        .length
+    : 0
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>traders</h1>
+        <p>everyone you copy gets their own amount and selling plan.</p>
+      </div>
+
+      <section>
+        <h2>you copy</h2>
+        {account.follows.length === 0 ? (
+          <p className="empty">nobody yet. pick someone below.</p>
+        ) : (
+          <ul className="rows">
+            {account.follows.map((follow) => {
+              const { count, result } = record(follow)
+              return (
+                <li key={follow.id} className="follow">
+                  <Switch
+                    label={`copy ${follow.name}`}
+                    checked={follow.active}
+                    onChange={(active) =>
+                      updateAccount(mode, (current) =>
+                        saveFollow(current, { ...follow, active }),
+                      )
+                    }
+                  />
+                  <TraderFace id={follow.id} />
+                  <div>
+                    <strong>{follow.name}</strong>
+                    <p>
+                      {!follow.active && 'paused, no new buys. '}
+                      {formatUsd(follow.sizeUsd)} per trade,{' '}
+                      {follow.exitMode === 'mirror'
+                        ? 'sells when they sell'
+                        : 'you decide when to sell'}
+                    </p>
+                  </div>
+                  <p className="amount">
+                    {count === 0 ? (
+                      <span>no finished trades</span>
+                    ) : (
+                      <>
+                        <b className={toneOf(result)}>
+                          {formatSignedUsd(result)}
+                        </b>
+                        <span>
+                          over {count} {count === 1 ? 'trade' : 'trades'}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                  <div className="row-buttons">
+                    <button
+                      type="button"
+                      aria-label={`edit ${follow.name}`}
+                      onClick={() => setEditing(follow)}
+                    >
+                      edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`remove ${follow.name}`}
+                      onClick={() => setRemoving(follow)}
+                    >
+                      remove
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2>add someone</h2>
+        <TraderPicker
+          mode={mode}
+          follows={account.follows}
+          startsAutopilot={account.follows.length === 0}
+        />
+      </section>
+
+      {editing && (
+        <CopyDialog
+          follow={editing}
+          onClose={() => setEditing(null)}
+          onSave={(follow) => updateAccount(mode, (current) => saveFollow(current, follow))}
+        />
+      )}
+      {removing && (
+        <ConfirmDialog
+          title={`stop copying ${removing.name}?`}
+          confirmLabel="stop copying"
+          onClose={() => setRemoving(null)}
+          onConfirm={() =>
+            updateAccount(mode, (current) => removeFollow(current, removing.id))
+          }
+        >
+          <p>
+            {stillOpen === 0
+              ? 'you have no open trades with them.'
+              : `your ${stillOpen} open ${
+                  stillOpen === 1 ? 'trade stays' : 'trades stay'
+                } open. they will no longer sell on their own, so you decide when.`}
+          </p>
+        </ConfirmDialog>
+      )}
+    </>
+  )
+}
+
+export default TradersTab

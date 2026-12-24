@@ -1,0 +1,216 @@
+import { useEffect } from 'react'
+import TraderFace from '../components/TraderFace'
+import Wordmark from '../components/Wordmark'
+import { SAMPLE_TRADERS } from '../engine/sampleData'
+import { update } from '../state/store'
+import type { Mode } from '../types/koda'
+import LakeScene from './LakeScene'
+import LiveDemo from './LiveDemo'
+import RulesDemo from './RulesDemo'
+import TradeStory from './TradeStory'
+
+const PROMISE =
+  'nobody can watch every trader all day. koda keeps an eye on the ones you pick, copies the moves you would want, and tells you why it skipped the rest.'
+
+const MODES: {
+  mode: Mode
+  title: string
+  text: string
+  facts: string[]
+}[] = [
+  {
+    mode: 'practice',
+    title: 'practice',
+    text: 'learn how copying feels, with nothing on the line.',
+    facts: ['four made-up traders', 'a made-up market', 'a new move every few seconds'],
+  },
+  {
+    mode: 'live',
+    title: 'live',
+    text: 'follow a real solana wallet as it trades.',
+    facts: [
+      'any wallet address you paste',
+      'real trades and real prices',
+      'a pretend $1,000, so nothing you own is at risk',
+    ],
+  },
+]
+
+const QUESTIONS = [
+  {
+    question: 'does koda trade with my real money?',
+    answer:
+      'no. live mode follows real wallets at real prices, but your balance is pretend. each open trade has a link to jupiter, where you can make the same trade yourself and approve it in your own wallet.',
+  },
+  {
+    question: 'can i copy people from fomo and pump.fun?',
+    answer:
+      'yes, if you have their solana wallet address. koda cannot look people up by username, and it only sees trades that happen on solana.',
+  },
+  {
+    question: 'does it copy sells too?',
+    answer:
+      'yes. for each trader you choose if koda sells when they sell or waits for you. a take profit or stop loss can sell earlier in both cases.',
+  },
+  {
+    question: 'does it run when i close the page?',
+    answer:
+      'no. koda lives in your browser, so autopilot runs while the page is open. when you come back, it checks their last few trades for sells you missed and leaves old buys alone.',
+  },
+  {
+    question: 'will copying a good trader make me money?',
+    answer:
+      'nobody can promise that. you always buy and sell a little after them, usually at a worse price, and any trader can have a bad run. most small coins lose value.',
+  },
+]
+
+const openIn = (mode: Mode) => () => update((state) => ({ ...state, mode }))
+
+function LandingPage() {
+  // Section links also work when arriving from the app.
+  useEffect(() => {
+    const id = location.hash.slice(1)
+    const target = /^[a-z-]+$/.test(id) ? document.getElementById(id) : null
+    if (target) target.scrollIntoView()
+    else window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
+
+  return (
+    <div className="landing">
+      <header className="site-bar">
+        <Wordmark href="#/" />
+        <nav aria-label="site">
+          <a href="#how">how it works</a>
+          <a href="#rules">rules</a>
+          <a href="#modes">practice and live</a>
+          <a href="#questions">questions</a>
+        </nav>
+        <a className="button primary" href="#/app">
+          open app
+        </a>
+      </header>
+
+      <main>
+        <section className="hero">
+          <LakeScene />
+          <div className="hero-text">
+            <h1>
+              <span>they trade.</span> <span>koda mirrors it.</span>
+            </h1>
+            <p>
+              social trading on autopilot. pick the traders you like, and koda
+              buys when they buy and sells when they sell, inside limits you
+              set.
+            </p>
+            <a className="button primary large" href="#/app">
+              start copying
+            </a>
+            <p className="hero-note">free, open source, no sign-up.</p>
+          </div>
+        </section>
+
+        <section className="promise">
+          <p>
+            {PROMISE.split(' ').map((word, index) => (
+              <span key={index}>{word} </span>
+            ))}
+          </p>
+        </section>
+
+        <TradeStory />
+
+        <section className="band demo-band">
+          <h2 className="rise">this is it, running right now.</h2>
+          <p className="lead rise">
+            the same autopilot as in the app, copying four made-up traders in a
+            made-up market.
+          </p>
+          <LiveDemo />
+        </section>
+
+        <section id="rules" className="band rules-band">
+          <RulesDemo />
+        </section>
+
+        <section className="band crew">
+          <h2 className="rise">meet the practice crew.</h2>
+          <ul>
+            {SAMPLE_TRADERS.map((trader) => (
+              <li key={trader.id} className="rise">
+                <TraderFace id={trader.id} />
+                <h3>
+                  {trader.name}, the {trader.style}
+                </h3>
+                <p>{trader.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="modes" className="band modes-band">
+          <h2 className="rise">practice first. go live when you like.</h2>
+          <div className="mode-cards">
+            {MODES.map(({ mode, title, text, facts }) => (
+              <article key={mode} className={`mode-card ${mode} rise`}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <ul>
+                  {facts.map((fact) => (
+                    <li key={fact}>{fact}</li>
+                  ))}
+                </ul>
+                <a
+                  className={mode === 'live' ? 'button primary' : 'button'}
+                  href="#/app"
+                  onClick={openIn(mode)}
+                >
+                  open {mode} mode
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="questions" className="band questions">
+          <h2>good questions.</h2>
+          <div>
+            {QUESTIONS.map((item) => (
+              <details key={item.question} name="questions">
+                <summary>{item.question}</summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="closing">
+          <p className="closing-word" aria-hidden="true">
+            <span>koda</span>
+            <span>koda</span>
+          </p>
+          <h2>pick someone. press start. see how it goes.</h2>
+          <a className="button primary large" href="#/app">
+            open the app
+          </a>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <Wordmark href="#/" />
+        <p>
+          not financial advice. copying anyone can lose money. koda.gg is not
+          connected to fomo, pump.fun or jupiter.
+        </p>
+        <a
+          href="https://github.com/alzhencs225/koda"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          source code
+        </a>
+      </footer>
+    </div>
+  )
+}
+
+export default LandingPage

@@ -1,0 +1,36 @@
+import { expect, it } from 'vitest'
+import type { Follow } from '../types/koda'
+import { checkRpcUrl, checkWalletAddress, parseAmount } from './validation'
+
+const ADDRESS = 'So11111111111111111111111111111111111111112'
+
+it('accepts a well-formed address', () => {
+  expect(checkWalletAddress(ADDRESS, [])).toBeNull()
+})
+
+it.each(['', 'abc', `0${ADDRESS.slice(1)}`, `${ADDRESS}11`])(
+  'rejects %j',
+  (address) => {
+    expect(checkWalletAddress(address, [])).not.toBeNull()
+  },
+)
+
+it('rejects a wallet you already copy', () => {
+  const follow = { id: ADDRESS } as Follow
+  expect(checkWalletAddress(ADDRESS, [follow])).toMatch(/already/)
+})
+
+it('parses amounts and rejects anything else', () => {
+  expect(parseAmount(' $20,000 ')).toBe(20_000)
+  expect(parseAmount('50%')).toBe(50)
+  for (const bad of ['', '-5', '1e9', 'abc', '1.2.3']) {
+    expect(parseAmount(bad)).toBeNull()
+  }
+})
+
+it('accepts only an empty or https connection', () => {
+  expect(checkRpcUrl('')).toBeNull()
+  expect(checkRpcUrl('https://rpc.example.com')).toBeNull()
+  expect(checkRpcUrl('http://rpc.example.com')).not.toBeNull()
+  expect(checkRpcUrl('rpc.example.com')).not.toBeNull()
+})

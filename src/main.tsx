@@ -1,7 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
+import '@fontsource-variable/onest'
+import './styles/base.css'
+import './styles/landing.css'
+import './styles/app.css'
 import App from './App.tsx'
+import { trackPointer } from './utils/motion'
+
+trackPointer()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

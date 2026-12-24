@@ -1,0 +1,914 @@
+.app-bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+  padding: 10px max(20px, calc((100vw - 1120px) / 2));
+  border-bottom: 1px solid var(--line);
+  background: var(--night);
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tabs a {
+  position: relative;
+  padding: 10px 16px;
+  border-radius: 999px;
+  color: var(--mist);
+  font-weight: 550;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.tabs a > span:last-child {
+  position: relative;
+}
+
+.tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--raised);
+  view-transition-name: tab-pill;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+}
+
+.tabs a[aria-current] {
+  color: var(--ink);
+}
+
+/* Practice and live share one sliding thumb. */
+.modes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-self: end;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--raised);
+}
+
+.modes::before {
+  content: '';
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 999px;
+  background: var(--moon);
+  transition:
+    translate 0.5s var(--spring),
+    background-color 0.3s;
+}
+
+.modes[data-mode='live']::before {
+  background: var(--gain);
+  translate: 100%;
+}
+
+.modes button {
+  min-height: 36px;
+  padding: 4px 16px;
+  border: 0;
+  color: var(--mist);
+}
+
+.modes [aria-pressed='true'] {
+  color: var(--night);
+}
+
+.app-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 32px 20px 80px;
+}
+
+.app h2 {
+  margin-bottom: 14px;
+  font-size: 1.25rem;
+}
+
+.page-head {
+  max-width: 40em;
+}
+
+.page-head h1 {
+  font-size: clamp(1.875rem, 4vw, 2.5rem);
+  letter-spacing: -0.03em;
+}
+
+.page-head p {
+  margin-top: 10px;
+  color: var(--mist);
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px max(20px, calc((100vw - 1120px) / 2));
+  background: #45201b;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  align-items: start;
+}
+
+.empty {
+  color: var(--mist);
+}
+
+.amount {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.amount b {
+  font-weight: 600;
+}
+
+.amount span {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* ----------------------------------------------------------- Autopilot */
+
+.cockpit {
+  border-radius: 20px;
+  background: var(--deep);
+  overflow: hidden;
+}
+
+.cockpit-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 28px 28px 0;
+}
+
+.cockpit-top p {
+  color: var(--mist);
+}
+
+.cockpit h1 {
+  font-size: clamp(2.5rem, 7vw, 4rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+
+.chart {
+  position: relative;
+  height: 230px;
+  margin: 18px 0 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.chart svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+.chart polygon {
+  fill: var(--moon);
+  opacity: 0.1;
+}
+
+.chart polyline {
+  fill: none;
+  stroke: var(--moon);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.chart line {
+  stroke: var(--edge);
+  stroke-dasharray: 5 6;
+}
+
+.chart > * {
+  pointer-events: none;
+}
+
+.chart-start {
+  position: absolute;
+  left: 28px;
+  padding-top: 5px;
+  color: var(--mist);
+  font-size: 0.8125rem;
+}
+
+.chart-hair {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--mist);
+}
+
+.chart-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border: 2px solid var(--deep);
+  border-radius: 50%;
+  background: var(--moon);
+}
+
+.chart-tip {
+  position: absolute;
+  top: -22px;
+  display: grid;
+  width: 168px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--night);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.chart-tip strong {
+  font-size: 1.0625rem;
+}
+
+.chart-tip span {
+  color: var(--mist);
+}
+
+.chart-empty {
+  padding: 60px 28px;
+  color: var(--mist);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.stats > div {
+  padding: 18px 28px;
+}
+
+.stats > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.stats dt {
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.app-main .cockpit-status {
+  max-width: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 28px;
+  background: var(--raised);
+}
+
+.beacon {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--edge);
+}
+
+.beacon.on {
+  background: var(--gain);
+}
+
+.panel {
+  padding: 26px 28px 28px;
+  border-radius: 24px;
+  background: var(--deep);
+}
+
+.panel h2 + .fine {
+  margin: -8px 0 18px;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) 1fr minmax(2em, auto);
+  align-items: center;
+  gap: 14px;
+  min-height: 38px;
+}
+
+.bars b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.results b {
+  min-width: 5em;
+}
+
+.results li {
+  grid-template-columns: minmax(0, 6em) 1fr auto;
+}
+
+.bar-track {
+  position: relative;
+  height: 14px;
+}
+
+.bar-track i {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--moon);
+  transition: width 0.6s var(--ease);
+}
+
+.results .bar-track::before {
+  content: '';
+  position: absolute;
+  inset: -6px auto -6px 50%;
+  width: 1px;
+  background: var(--edge);
+}
+
+.bar-track .up {
+  left: 50%;
+  background: var(--up);
+}
+
+.bar-track .down {
+  right: 50%;
+  left: auto;
+  border-radius: 4px 0 0 4px;
+  background: var(--down);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.trade,
+.event,
+.follow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 14px;
+}
+
+.trade > div,
+.event > div,
+.follow > div:not(.row-buttons) {
+  flex: 1;
+}
+
+.trade div p,
+.event div p,
+.follow div p {
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.activity {
+  max-height: 620px;
+  overflow-y: auto;
+}
+
+.event {
+  align-items: flex-start;
+  padding-right: 8px;
+}
+
+.event .event-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  font-size: 0.875rem;
+}
+
+.trade .trade-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 0.875rem;
+}
+
+.trade-links a:hover,
+.event-foot a:hover {
+  color: var(--moon);
+}
+
+.spark {
+  flex: 0 1 90px;
+  height: 32px;
+}
+
+.spark polyline {
+  fill: none;
+  stroke: var(--mist);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.small-button {
+  min-height: 36px;
+  padding: 4px 14px;
+}
+
+.event-sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  color: var(--mist);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.copied .event-sign {
+  border-color: var(--moon);
+  background: var(--moon);
+  color: var(--night);
+}
+
+.sold .event-sign {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.row-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* -------------------------------------------------------------- Traders */
+
+.trader-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.trader-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 14px;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--deep);
+  transition:
+    background-color 0.3s,
+    transform 0.5s var(--spring);
+}
+
+.trader-card:hover {
+  background: var(--raised);
+  transform: translateY(-6px);
+}
+
+.trader-card .face {
+  width: 76px;
+  height: 76px;
+  transition: transform 0.6s var(--spring);
+}
+
+.trader-card:hover .face {
+  transform: rotate(-7deg) scale(1.08);
+}
+
+.trader-card h3 {
+  font-size: 1.5rem;
+}
+
+.trader-card span,
+.trader-card p {
+  color: var(--mist);
+}
+
+.paste {
+  max-width: 620px;
+  margin-top: 28px;
+}
+
+.paste label {
+  font-weight: 550;
+}
+
+.paste-row {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.paste input,
+.field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--night);
+}
+
+.paste input[aria-invalid='true'] {
+  border-color: var(--loss);
+}
+
+/* --------------------------------------------------------------- Dialog */
+
+.dialog {
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 28px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--deep);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 74%);
+}
+
+.dialog h2 {
+  margin-bottom: 18px;
+  font-size: 1.5rem;
+}
+
+.copy-form {
+  display: grid;
+  gap: 22px;
+}
+
+fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend,
+.field label {
+  display: block;
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips button {
+  padding-inline: 16px;
+}
+
+.chips.small button {
+  min-height: 36px;
+  padding: 4px 13px;
+  font-size: 0.9375rem;
+}
+
+.chips [aria-pressed='true'] {
+  border-color: var(--moon);
+  background: var(--moon);
+  color: var(--night);
+}
+
+.chip-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+}
+
+.chip-input:focus-within {
+  outline: 3px solid var(--moon);
+  outline-offset: 2px;
+}
+
+.chip-input input {
+  width: 4.5em;
+  border: 0;
+  background: none;
+  outline: none;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.options label {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.options label:has(:checked) {
+  border-color: var(--moon);
+  background: var(--raised);
+}
+
+.options input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--moon);
+}
+
+.options strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.plan {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+section > .plan,
+section > .error,
+.rows + .fine {
+  margin-top: 16px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.dialog > .dialog-actions {
+  margin-top: 24px;
+}
+
+/* ------------------------------------------------- Rules and settings */
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.presets button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+
+.presets strong {
+  display: block;
+  font-size: 1.0625rem;
+}
+
+.presets [aria-pressed='true'] {
+  border-color: var(--moon);
+  background: var(--raised);
+}
+
+.app-main section > p {
+  max-width: 42em;
+}
+
+.app-main section > p + p,
+.app-main section > p + button,
+.wallet-bar {
+  margin-top: 14px;
+}
+
+.wallet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: var(--deep);
+}
+
+/* ---------------------------------------------------------------- Phone */
+
+@media (max-width: 820px) {
+  .app-bar {
+    grid-template-columns: 1fr auto;
+  }
+
+  .tabs {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    justify-content: space-around;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--night);
+  }
+
+  .tabs a {
+    padding-inline: 12px;
+  }
+
+  .app-main {
+    padding-block: 20px 110px;
+  }
+
+  .split,
+  .presets,
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cockpit-top {
+    flex-direction: column;
+    padding: 22px 20px 0;
+  }
+
+  .cockpit-top > :last-child {
+    width: 100%;
+  }
+
+  .chart {
+    height: 190px;
+  }
+
+  .chart-start {
+    left: 20px;
+  }
+
+  .stats > div {
+    padding: 14px;
+  }
+
+  .stats dd {
+    font-size: 1.0625rem;
+  }
+
+  .app-main .cockpit-status {
+  max-width: none;
+    padding: 14px 20px;
+  }
+
+  .panel {
+    padding: 22px 20px;
+  }
+
+  .spark {
+    display: none;
+  }
+
+  .activity {
+    max-height: none;
+  }
+
+  .follow {
+    flex-wrap: wrap;
+  }
+
+  .follow > div:not(.row-buttons) {
+    flex-basis: calc(100% - 122px);
+  }
+
+  .follow .amount {
+    flex: 1;
+    text-align: left;
+  }
+
+  .dialog {
+    padding: 22px 18px;
+  }
+}
+
+/* --------------------------------------------------------------- Motion */
+
+@media (prefers-reduced-motion: no-preference) {
+  .trade,
+  .event,
+  .follow {
+    animation: slide-in 0.5s var(--ease) backwards;
+  }
+
+  .app-main > *,
+  .trader-card {
+    animation: rise-in 0.6s var(--ease) backwards;
+  }
+
+  .app-main > :nth-child(2),
+  .trader-card:nth-child(2) {
+    animation-delay: 0.06s;
+  }
+
+  .app-main > :nth-child(3),
+  .trader-card:nth-child(3) {
+    animation-delay: 0.12s;
+  }
+
+  .trader-card:nth-child(4) {
+    animation-delay: 0.18s;
+  }
+
+  .beacon.on {
+    animation: breathe 1.8s ease-in-out infinite;
+  }
+
+  .chart-dot.pulse::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    background: var(--moon);
+    animation: ping 2.5s ease-out infinite;
+  }
+
+  .dialog[open] {
+    animation: pop-in 0.45s var(--spring);
+  }
+
+  .dialog::backdrop {
+    animation: fade-in 0.3s;
+  }
+}
+
+@keyframes ping {
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.94);
+  }
+}
