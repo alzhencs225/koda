@@ -5,7 +5,7 @@
   --line: #23282c;
   --edge: #626d75;
   --ink: #f3f5f4;
-  --mist: #9aa4aa;
+  --mist: #a9b4ba;
   --moon: #ffd447;
   --gain: #5fe0a0;
   --loss: #ff8a78;
@@ -185,6 +185,11 @@ button:disabled {
 
 .fine {
   color: var(--mist);
+}
+
+::selection {
+  background: var(--moon);
+  color: var(--night);
 }
 
 .wordmark {

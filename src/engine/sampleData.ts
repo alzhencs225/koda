@@ -20,6 +20,11 @@ export const SAMPLE_COINS: readonly SampleCoin[] = [
   coin('fizz', 0.00012, 14_000, 120_000),
   coin('sprout', 0.0063, 64_000, 630_000),
   coin('tofu', 0.00205, 21_000, 205_000),
+  coin('dumpling', 0.0088, 21_000, 205_000),
+  coin('acorn', 0.00054, 39_000, 260_000),
+  coin('pretzel', 0.031, 210_000, 1_700_000),
+  coin('bubble', 0.000046, 6_000, 34_000),
+  coin('lantern', 0.0125, 95_000, 880_000),
 ]
 
 function coin(
