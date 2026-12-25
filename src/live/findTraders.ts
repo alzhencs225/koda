@@ -10,6 +10,9 @@ const COINS = 5
 const MIN_SPENT_USD = 40
 /** More trades than this in one short list is nearly always a bot. */
 const MAX_TRADES_PER_COIN = 12
+/** When the service is busy, it is usually free again a few seconds later. */
+const TRIES = 4
+const PAUSE_MS = 6_000
 
 export interface Candidate {
   wallet: string
@@ -59,17 +62,25 @@ export function pickCandidates(
     )
 }
 
+async function patiently<T>(job: () => Promise<T>, tries = TRIES): Promise<T> {
+  for (let left = tries - 1; ; left -= 1) {
+    try {
+      return await job()
+    } catch (error) {
+      if (left <= 0) throw error
+      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
+    }
+  }
+}
+
 export async function findTraders(): Promise<Candidate[]> {
-  const coins = (await scanCoins('gainers')).slice(0, COINS)
-  const answers = await Promise.allSettled(
-    coins.map(async ({ pool, quote }) => ({
-      symbol: quote.symbol,
-      trades: await fetchTrades(pool),
-    })),
-  )
-  const lists = answers.flatMap((answer) =>
-    answer.status === 'fulfilled' ? [answer.value] : [],
-  )
+  const coins = await patiently(() => scanCoins('gainers'))
+  const lists: { symbol: string; trades: PoolTrade[] }[] = []
+  // One at a time, because the service refuses many questions at once.
+  for (const { pool, quote } of coins.slice(0, COINS)) {
+    const trades = await patiently(() => fetchTrades(pool), 2).catch(() => null)
+    if (trades) lists.push({ symbol: quote.symbol, trades })
+  }
   // One busy coin is fine. Nothing at all is a failure.
   if (lists.length === 0) throw new Error('the scanner is busy')
   return pickCandidates(lists)
