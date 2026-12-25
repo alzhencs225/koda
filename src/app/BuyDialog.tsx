@@ -41,6 +41,9 @@ interface BuyDialogProps {
   onClose: () => void
 }
 
+/** With less than this in its market, nobody could sell the coin again. */
+const DEAD_LIQUIDITY_USD = 100
+
 const SIZES = { practice: [25, 50, 100], live: [2, 5, 10] }
 
 /** Buy a coin yourself, with the same targets a copied trade can have. */
@@ -80,6 +83,8 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
         : ordersOf(account).length >= MAX_ORDERS
           ? `you already have ${MAX_ORDERS} orders waiting.`
           : null
+  const dead =
+    quote.liquidityUsd !== null && quote.liquidityUsd < DEAD_LIQUIDITY_USD
   const held = openPositions(account).filter((item) => item.coinId === coin.id)
 
   // Only the rules about the coin itself. There is no trader in this buy.
@@ -90,7 +95,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
 
   async function handleBuy(event: FormEvent) {
     event.preventDefault()
-    if (problem || dropProblem || amount === null || !targets) return
+    if (dead || problem || dropProblem || amount === null || !targets) return
     setBuying(true)
     setError(null)
     if (mode === 'live') {
@@ -169,7 +174,15 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             </p>
           </div>
         )}
-        {warnings.length > 0 && (
+        {dead ? (
+          <div className="heads-up">
+            <strong>you cannot buy this one</strong>
+            <p>
+              there is almost no money left in its market, so you could not sell
+              it again.
+            </p>
+          </div>
+        ) : warnings.length > 0 && (
           <div className="heads-up">
             <strong>your rules would skip this one</strong>
             {warnings.map((warning) => (
@@ -291,7 +304,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             type="submit"
             className="primary"
             disabled={
-              buying || problem !== null || dropProblem !== null || !targets
+              dead || buying || problem !== null || dropProblem !== null || !targets
             }
           >
             {buying

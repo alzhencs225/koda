@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { openPositions } from '../engine/account'
+import { walletsOf } from '../engine/account'
 import { listenTo } from '../live/listen'
 import { applyNews, gatherNews, gatherPrices } from '../live/liveRound'
 import { syncWallet } from '../live/liveWallet'
 import { getBook } from '../state/realBook'
 import { getState, updateAccount, useKoda } from '../state/store'
-import type { Account, Mode } from '../types/koda'
+import type { Mode } from '../types/koda'
 
 const ROUND_MS = 10_000
 /** Prices alone are cheap to ask for, so targets are checked more often. */
@@ -66,16 +66,6 @@ function useTurn(name: string, wanted: boolean): boolean {
     }
   }, [name, wanted])
   return wanted && (mine || !CAN_TAKE_TURNS)
-}
-
-/** Everyone to listen to: who you copy, and who you still hold a coin from. */
-function walletsOf(account: Account): string[] {
-  const open = openPositions(account)
-  return account.follows
-    .filter(
-      ({ id, active }) => active || open.some((item) => item.followId === id),
-    )
-    .map((follow) => follow.id)
 }
 
 /** Runs one account for as long as autopilot is on. */

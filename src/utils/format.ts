@@ -33,8 +33,18 @@ export function formatCompactUsd(value: number): string {
   return compactUsd.format(value).toLowerCase()
 }
 
-/** 0.000019423 -> "$0.00001942", 1234.5 -> "$1,234.50" */
+const LOW_DIGITS = '₀₁₂₃₄₅₆₇₈₉'
+
+/**
+ * 0.000019423 -> "$0.00001942", 1234.5 -> "$1,234.50". With seven zeros or more
+ * it counts them, as other coin sites do: 0.00000000005619 -> "$0.0₁₀5619".
+ */
 export function formatPrice(value: number): string {
+  if (value > 0 && value < 1e-7) {
+    const [digits, power] = value.toExponential(3).split('e-')
+    const zeros = [...String(Number(power) - 1)].map((digit) => LOW_DIGITS[Number(digit)])
+    return `$0.0${zeros.join('')}${digits.replace('.', '').replace(/0+$/, '')}`
+  }
   return value >= 1 || value === 0 ? usd.format(value) : smallUsd.format(value)
 }
 

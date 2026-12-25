@@ -132,7 +132,7 @@ const COMPARISON = [
   },
   {
     what: 'while the page is closed',
-    koda: 'a free bot on your computer tells you within seconds, with a link to buy',
+    koda: 'a free bot on your computer tells you within seconds, with a link to buy. it trades pretend money by itself',
     mofo: 'its telegram bot trades for you',
   },
   {

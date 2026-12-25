@@ -19,6 +19,9 @@ export {
   unlockBackup,
 } from '../state/backup'
 export { sendAlert, toMessages } from './alerts'
+export { walletsOf } from '../engine/account'
+export { answer, readCommand, report } from './commands'
+export { readInbox } from './inbox'
 export { linkMaker } from './links'
 
 /** At most this many coins per scan, so your phone stays calm. */

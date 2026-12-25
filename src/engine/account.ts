@@ -623,6 +623,31 @@ export function buyCoin(
 
 // ----------------------------------------------------------------- Follows
 
+/** Everyone to listen to: who you copy, and who you still hold a coin from. */
+export function walletsOf(account: Account): string[] {
+  const open = openPositions(account)
+  return account.follows
+    .filter(
+      ({ id, active }) => active || open.some((item) => item.followId === id),
+    )
+    .map((follow) => follow.id)
+}
+
+/** The settings a new trader starts with. */
+export function firstFollow(id: string, name: string, sizeUsd: number): Follow {
+  return {
+    id,
+    name,
+    active: true,
+    sizeMode: 'fixed',
+    sizeUsd,
+    sizePct: 5,
+    exitMode: 'mirror',
+    takeProfitPct: 0,
+    stopLossPct: 50,
+  }
+}
+
 export function saveFollow(account: Account, follow: Follow): Account {
   const exists = account.follows.some((item) => item.id === follow.id)
   return {

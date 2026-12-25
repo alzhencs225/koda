@@ -65,6 +65,8 @@ The five characters on the website trade in a made-up market. They are only a de
 - Alerts on Discord or Telegram while the website is closed, with the
   [koda bot](docs/bot.md). It hears trades within seconds, and each buy alert has a
   link that opens koda on that coin. The link never buys by itself.
+- Run your paper account from Telegram: `/status`, `/sell bonk`, `/copy`, `/report`
+  and more
 - A page for each trade: its price chart, its own targets, and selling a part
 - A look at what a wallet did last before you copy it, and a track record for
   everyone you copy
@@ -112,7 +114,7 @@ December 24, 2026. It may have changed.
 | Practice | The real market with a pretend $1,000 | None on the pages I read |
 | A coin cannot be checked | Skips it | Goes ahead with the buy |
 | Finding people | By wallet address, with a report of their past and your own leaderboard | By username or address, with leaderboards |
-| While the page is closed | A free bot on your computer tells you within seconds, with a link to buy | Its Telegram bot trades for you |
+| While the page is closed | A free bot on your computer tells you within seconds, with a link to buy. It trades paper money by itself | Its Telegram bot trades for you |
 | Limit orders | In practice | With real money |
 | Chains | Solana | Solana, BSC, Robinhood Chain and Arc |
 

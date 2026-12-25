@@ -82,6 +82,27 @@ from there next time. Buys that happened while it was off are not copied.
 - The bot and the website each have their own account while they run, so their
   trades can differ.
 
+## Talk to it in Telegram
+
+With Telegram set up, you can write to your bot. It answers right away.
+
+| Write | What happens |
+| --- | --- |
+| `/status` | How your paper account is doing |
+| `/trades` | Your open trades |
+| `/traders` | Who you copy |
+| `/sell bonk` | Sells that coin at the current price. `/sell all` sells everything |
+| `/copy ADDRESS 20` | Copies a wallet with $20 per trade. Your rules still decide |
+| `/stop NAME` | Stops copying someone. Open trades stay |
+| `/report ADDRESS` | How well a wallet did, and what to watch out for |
+| `/pause` and `/resume` | Stops all new buys, or starts them again |
+
+This is **paper money only**. The bot has no command for real trades.
+
+It listens only to the chat in `KODA_TELEGRAM_CHAT`, and ignores what you wrote
+while it was off. If that chat is a group, everyone in the group can use it.
+These changes are saved in `koda-bot.json`, not on the website.
+
 ## Buy it yourself from an alert
 
 Each buy alert ends with a link. It opens koda on that coin, with the buy screen

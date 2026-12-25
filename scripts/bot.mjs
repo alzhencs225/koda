@@ -111,9 +111,12 @@ let state = koda.readBackup(text, env.KODA_RPC_URL ?? '')
 if (!state) stop(`${source} does not fit this version of koda. save a new backup.`)
 if (source === BACKUP && existsSync(SAVED)) renameSync(SAVED, 'koda-bot.old.json')
 
-const wallets = state.practice.follows.filter((follow) => follow.active)
+const { telegramToken, telegramChat } = channels
+const takesOrders = Boolean(telegramToken && telegramChat)
+const walletsNow = () => koda.walletsOf(state.practice)
+const copying = state.practice.follows.filter((follow) => follow.active).length
 const scans = env.KODA_SCAN === 'on'
-if (wallets.length === 0 && !scans && !koda.needsPrices(state)) {
+if (copying === 0 && !scans && !takesOrders && !koda.needsPrices(state)) {
   stop('that backup has nothing to do in practice mode. copy a wallet on the website first.')
 }
 
@@ -143,19 +146,64 @@ const valueNow = () => {
 }
 
 await tell([
-  `koda is watching ${wallets.length} ${wallets.length === 1 ? 'wallet' : 'wallets'}${scans ? ' and scanning for coins' : ''}. paper account: ${valueNow()}.`,
+  `koda is watching ${copying} ${copying === 1 ? 'wallet' : 'wallets'}${scans ? ' and scanning for coins' : ''}. paper account: ${valueNow()}.${takesOrders ? ' write /help to me in telegram to see what you can ask.' : ''}`,
 ])
 await save()
 
-const listener = koda.listenFor(
-  state.rpcUrl,
-  wallets.map((follow) => follow.id),
-  () => {
+const listen = (wallets) =>
+  koda.listenFor(state.rpcUrl, wallets, () => {
     nudged = true
     // After a failure the bot waits it out, so a busy wallet cannot hurry it.
     if (failures === 0) wakeUp()
-  },
-)
+  })
+let heard = walletsNow()
+let listener = listen(heard)
+/** Starts over when you copy someone else. */
+function listenAgain() {
+  const wallets = walletsNow()
+  if (wallets.join() === heard.join()) return
+  listener.stop()
+  heard = wallets
+  listener = listen(heard)
+}
+
+/** Messages from you that still need an answer. */
+const inbox = []
+async function reply(text) {
+  for (const problem of await koda.sendAlert({ telegramToken, telegramChat }, text)) {
+    log(`! ${problem}`)
+  }
+}
+if (takesOrders) {
+  void koda.readInbox(
+    telegramToken,
+    telegramChat,
+    (text) => {
+      const { name, words } = koda.readCommand(text)
+      if (name === 'report') {
+        void koda.report(state.rpcUrl, words).then(reply)
+        return
+      }
+      inbox.push(text)
+      wakeUp()
+    },
+    () => log('! telegram cannot be read right now. it keeps trying.'),
+  )
+}
+/** One at a time and between rounds, so nothing changes the account at once. */
+async function answerAll() {
+  while (inbox.length > 0) {
+    try {
+      const answer = await koda.answer(state, inbox.shift(), new Date().toISOString())
+      state = { ...state, practice: answer.practice }
+      await save()
+      await reply(answer.text)
+    } catch (error) {
+      log(`! ${error.message}`)
+      await reply('that did not work. try again in a moment.')
+    }
+  }
+}
 
 /** Waits, but not longer than until the next thing happens. */
 async function rest(ms) {
@@ -172,9 +220,11 @@ let nextScan = 0
 let nextSummary = Date.now() + DAY_MS
 
 while (running) {
+  await answerAll()
+  listenAgain()
   if (listener.ready() !== wasReady) {
     wasReady = !wasReady
-    log(wasReady ? 'listening. new trades arrive within seconds.' : 'lost the live line. checking every 15 seconds.')
+    if (heard.length > 0) log(wasReady ? 'listening. new trades arrive within seconds.' : 'lost the live line. checking every 15 seconds.')
   }
   let wait = koda.needsPrices(state) ? PRICES_MS : ROUND_MS
   try {
@@ -218,6 +268,7 @@ while (running) {
     await tell([`still running. paper account: ${valueNow()}.`])
   }
   // Rings during a round count too, but never faster than the shortest gap.
+  if (inbox.length > 0) continue
   if (nudged && failures === 0) await sleep(Math.max(0, fullAt + MIN_GAP_MS - Date.now()))
   else await rest(wait)
 }
