@@ -1,5 +1,7 @@
 import type { CoinQuote } from './services'
-import { getJson, POOLS_URL } from './services'
+import { cleanAmount, cleanDate, cleanNumber, cleanText } from '../utils/clean'
+import { isSolanaAddress } from '../utils/validation'
+import { getJson, POOLS_URL, symbolOf } from './services'
 
 // Finds coins that are moving on Solana right now, with charts and buyers.
 // The lists come from Jupiter in a single request. GeckoTerminal has the charts
@@ -111,13 +113,6 @@ interface TradeAnswer {
   }
 }
 
-/** Reads a number that arrives as text. Null when it is missing or odd. */
-function toNumber(value: Text): number | null {
-  if (value === null || value === undefined || value === '') return null
-  const number = Number(value)
-  return Number.isFinite(number) ? number : null
-}
-
 interface Saved {
   at: number
   answer: unknown
@@ -168,9 +163,9 @@ export function readScan(answer: {
   const coins = new Map<string, ScannedCoin>()
   for (const { attributes, relationships } of answer.data ?? []) {
     const token = tokens.get(relationships?.base_token?.data?.id ?? '')
-    const priceUsd = toNumber(attributes.base_token_price_usd)
-    if (!token || priceUsd === null || priceUsd <= 0) continue
-    const id = token.attributes.address
+    const priceUsd = cleanAmount(attributes.base_token_price_usd)
+    const id = token?.attributes.address
+    if (!token || !id || !isSolanaAddress(id) || !priceUsd) continue
     if (coins.has(id)) continue
 
     const change = attributes.price_change_percentage ?? {}
@@ -178,20 +173,21 @@ export function readScan(answer: {
     coins.set(id, {
       id,
       pool: attributes.address,
-      name: token.attributes.name?.slice(0, 40).toLowerCase() ?? '',
+      name: cleanText(token.attributes.name, 40).toLowerCase(),
       quote: {
-        symbol: token.attributes.symbol?.slice(0, 16).toLowerCase() || 'unnamed',
+        symbol: symbolOf(token.attributes.symbol),
         priceUsd,
-        liquidityUsd: toNumber(attributes.reserve_in_usd),
+        liquidityUsd: cleanAmount(attributes.reserve_in_usd),
         marketCapUsd:
-          toNumber(attributes.market_cap_usd) ?? toNumber(attributes.fdv_usd),
+          cleanAmount(attributes.market_cap_usd) ??
+          cleanAmount(attributes.fdv_usd),
       },
-      change1h: toNumber(change.h1),
-      change24h: toNumber(change.h24),
-      volume24hUsd: toNumber(attributes.volume_usd?.h24) ?? 0,
-      buys1h: lastHour?.buys ?? 0,
-      sells1h: lastHour?.sells ?? 0,
-      launchedAt: attributes.pool_created_at ?? null,
+      change1h: cleanNumber(change.h1),
+      change24h: cleanNumber(change.h24),
+      volume24hUsd: cleanAmount(attributes.volume_usd?.h24) ?? 0,
+      buys1h: cleanAmount(lastHour?.buys) ?? 0,
+      sells1h: cleanAmount(lastHour?.sells) ?? 0,
+      launchedAt: cleanDate(attributes.pool_created_at),
     })
   }
   return [...coins.values()]
@@ -216,23 +212,24 @@ export function pickGainers(coins: ScannedCoin[]): ScannedCoin[] {
 }
 
 interface ListStats {
-  priceChange?: number
-  buyVolume?: number
-  sellVolume?: number
-  numBuys?: number
-  numSells?: number
+  priceChange?: unknown
+  buyVolume?: unknown
+  sellVolume?: unknown
+  numBuys?: unknown
+  numSells?: unknown
 }
 
+/** What Jupiter should say. Nothing in it is trusted. */
 interface ListedCoin {
-  id?: string
-  name?: string
-  symbol?: string
-  usdPrice?: number
-  liquidity?: number
-  mcap?: number
-  fdv?: number
-  createdAt?: string
-  firstPool?: { createdAt?: string }
+  id?: unknown
+  name?: unknown
+  symbol?: unknown
+  usdPrice?: unknown
+  liquidity?: unknown
+  mcap?: unknown
+  fdv?: unknown
+  createdAt?: unknown
+  firstPool?: { createdAt?: unknown }
   stats1h?: ListStats
   stats24h?: ListStats
 }
@@ -241,24 +238,28 @@ interface ListedCoin {
 export function readList(answer: unknown): ScannedCoin[] {
   if (!Array.isArray(answer)) throw new Error('the list was unclear')
   return (answer as ListedCoin[]).flatMap((coin) => {
-    const { id, usdPrice, stats1h, stats24h } = coin
-    if (!id || !usdPrice || !(usdPrice > 0)) return []
+    const { id, stats1h, stats24h } = coin
+    const priceUsd = cleanAmount(coin.usdPrice)
+    if (typeof id !== 'string' || !isSolanaAddress(id) || !priceUsd) return []
     return [
       {
         id,
-        name: coin.name?.slice(0, 40).toLowerCase() ?? '',
+        name: cleanText(coin.name, 40).toLowerCase(),
         quote: {
-          symbol: coin.symbol?.slice(0, 16).toLowerCase() || 'unnamed',
-          priceUsd: usdPrice,
-          liquidityUsd: coin.liquidity ?? null,
-          marketCapUsd: coin.mcap ?? coin.fdv ?? null,
+          symbol: symbolOf(coin.symbol),
+          priceUsd,
+          liquidityUsd: cleanAmount(coin.liquidity),
+          marketCapUsd: cleanAmount(coin.mcap) ?? cleanAmount(coin.fdv),
         },
-        change1h: stats1h?.priceChange ?? null,
-        change24h: stats24h?.priceChange ?? null,
-        volume24hUsd: (stats24h?.buyVolume ?? 0) + (stats24h?.sellVolume ?? 0),
-        buys1h: stats1h?.numBuys ?? 0,
-        sells1h: stats1h?.numSells ?? 0,
-        launchedAt: coin.firstPool?.createdAt ?? coin.createdAt ?? null,
+        change1h: cleanNumber(stats1h?.priceChange),
+        change24h: cleanNumber(stats24h?.priceChange),
+        volume24hUsd:
+          (cleanAmount(stats24h?.buyVolume) ?? 0) +
+          (cleanAmount(stats24h?.sellVolume) ?? 0),
+        buys1h: cleanAmount(stats1h?.numBuys) ?? 0,
+        sells1h: cleanAmount(stats1h?.numSells) ?? 0,
+        launchedAt:
+          cleanDate(coin.firstPool?.createdAt) ?? cleanDate(coin.createdAt),
       },
     ]
   })
@@ -345,7 +346,8 @@ export function deepestPool(markets: Market[], mint: string): string | null {
 /** The market with the most money in it for a coin, or null without one. */
 export async function findPool(mint: string): Promise<string | null> {
   const markets = await ask<unknown>(`${POOLS_URL}/${mint}`)
-  return Array.isArray(markets) ? deepestPool(markets, mint) : null
+  const pool = Array.isArray(markets) ? deepestPool(markets, mint) : null
+  return pool && isSolanaAddress(pool) ? pool : null
 }
 
 /** Who bought lately, biggest spender first. */
@@ -353,10 +355,11 @@ export function readBuyers(answer: { data?: TradeAnswer[] }): Buyer[] {
   const buyers = new Map<string, Buyer>()
   for (const { attributes } of answer.data ?? []) {
     const wallet = attributes.tx_from_address
-    const spent = toNumber(attributes.volume_in_usd)
-    if (attributes.kind !== 'buy' || !wallet || spent === null) continue
+    const spent = cleanAmount(attributes.volume_in_usd)
+    if (attributes.kind !== 'buy' || spent === null) continue
+    if (!wallet || !isSolanaAddress(wallet)) continue
     const known = buyers.get(wallet)
-    const at = attributes.block_timestamp ?? ''
+    const at = cleanDate(attributes.block_timestamp) ?? ''
     buyers.set(wallet, {
       wallet,
       spentUsd: (known?.spentUsd ?? 0) + spent,
@@ -377,8 +380,9 @@ export interface PoolTrade {
 export function readPoolTrades(answer: { data?: TradeAnswer[] }): PoolTrade[] {
   return (answer.data ?? []).flatMap(({ attributes }) => {
     const { kind, tx_from_address: wallet } = attributes
-    const usd = toNumber(attributes.volume_in_usd)
-    if ((kind !== 'buy' && kind !== 'sell') || !wallet || usd === null) return []
+    const usd = cleanAmount(attributes.volume_in_usd)
+    if ((kind !== 'buy' && kind !== 'sell') || usd === null) return []
+    if (!wallet || !isSolanaAddress(wallet)) return []
     return [{ wallet, side: kind, usd }]
   })
 }

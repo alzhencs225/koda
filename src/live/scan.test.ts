@@ -8,6 +8,9 @@ import {
   readScan,
 } from './scan'
 
+/** Addresses are checked, so the pretend ones need the right letters. */
+const fake = (letter: string) => letter.repeat(40)
+
 const pool = (address: string, token: string, price: string | null) => ({
   attributes: {
     address,
@@ -31,13 +34,13 @@ it('reads scanned coins, once each and only with a price', () => {
       pool('pool4', 'solana_missing', '1'),
     ],
     included: [
-      { id: 'solana_a', attributes: { address: 'mintA', name: 'A', symbol: 'AAA' } },
-      { id: 'solana_b', attributes: { address: 'mintB' } },
+      { id: 'solana_a', attributes: { address: fake('A'), name: 'A', symbol: 'AAA' } },
+      { id: 'solana_b', attributes: { address: fake('B') } },
     ],
   })
   expect(coins).toHaveLength(1)
   expect(coins[0]).toMatchObject({
-    id: 'mintA',
+    id: fake('A'),
     pool: 'pool1',
     quote: { symbol: 'aaa', priceUsd: 0.00009, marketCapUsd: 88000.5 },
     change1h: 18.006,
@@ -50,7 +53,7 @@ it('reads scanned coins, once each and only with a price', () => {
 it('reads the lists of jupiter', () => {
   const [coin, ...others] = readList([
     {
-      id: 'mint',
+      id: fake('A'),
       symbol: 'BONK',
       name: 'Bonk',
       usdPrice: 2,
@@ -64,7 +67,7 @@ it('reads the lists of jupiter', () => {
   ])
   expect(others).toEqual([])
   expect(coin).toMatchObject({
-    id: 'mint',
+    id: fake('A'),
     quote: { symbol: 'bonk', priceUsd: 2, liquidityUsd: 100 },
     change24h: 50,
     volume24hUsd: 50,
@@ -99,15 +102,15 @@ it('adds up what each wallet spent and leaves sells out', () => {
   })
   const buyers = readBuyers({
     data: [
-      trade('buy', 'one', '40'),
-      trade('sell', 'two', '900'),
-      trade('buy', 'three', '50'),
-      trade('buy', 'one', '30'),
+      trade('buy', fake('1'), '40'),
+      trade('sell', fake('2'), '900'),
+      trade('buy', fake('3'), '50'),
+      trade('buy', fake('1'), '30'),
     ],
   })
   expect(buyers.map((b) => [b.wallet, b.spentUsd, b.buys])).toEqual([
-    ['one', 70, 2],
-    ['three', 50, 1],
+    [fake('1'), 70, 2],
+    [fake('3'), 50, 1],
   ])
 })
 
@@ -134,4 +137,23 @@ it('ranks gainers and leaves out coins you could not sell', () => {
     coin('quiet', 800, { volume24hUsd: 10 }),
   ])
   expect(picked.map((item) => item.id)).toEqual(['big', 'small'])
+})
+
+it('survives answers that make no sense', () => {
+  const odd = { id: fake('A'), usdPrice: 1, symbol: 7, name: null }
+  const [coin] = readList([
+    { ...odd, liquidity: -5, mcap: 'lots', stats24h: { priceChange: 'up' } },
+    { ...odd, id: 'not an address' },
+    { ...odd, usdPrice: 'free' },
+  ])
+  expect(coin.quote).toEqual({
+    symbol: 'unnamed',
+    priceUsd: 1,
+    liquidityUsd: null,
+    marketCapUsd: null,
+  })
+  expect(coin.change24h).toBeNull()
+  expect(
+    readList([odd, { ...odd, id: 'not an address' }, { ...odd, usdPrice: 'x' }]),
+  ).toHaveLength(1)
 })

@@ -1,4 +1,6 @@
 import type { Coin } from '../types/koda'
+import { cleanAmount, cleanText } from '../utils/clean'
+import { isSolanaAddress } from '../utils/validation'
 import type { SolanaTransaction } from './readTrades'
 
 // The two outside services that live mode talks to.
@@ -23,6 +25,8 @@ export async function getJson(
     // Never send cookies, and never say which page asked.
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
+    // These services answer directly. A detour could lead anywhere.
+    redirect: 'error',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   if (response.status === 429) throw new Error('too many requests')
@@ -228,32 +232,37 @@ export async function fetchMint(
 
 export type CoinQuote = Omit<Coin, 'trail'>
 
+/** The short name of a coin. Its maker chose it, so it can say anything. */
+export const symbolOf = (value: unknown) =>
+  cleanText(value, 16).toLowerCase() || 'unnamed'
+
+/** What DexScreener should say. Nothing in it is trusted. */
 interface Pair {
-  chainId?: string
-  baseToken?: { address?: string; symbol?: string }
-  priceUsd?: string
-  liquidity?: { usd?: number }
-  marketCap?: number
-  fdv?: number
+  chainId?: unknown
+  baseToken?: { address?: unknown; symbol?: unknown } | null
+  priceUsd?: unknown
+  liquidity?: { usd?: unknown } | null
+  marketCap?: unknown
+  fdv?: unknown
 }
 
 /** Picks the deepest market for each coin. */
 export function readQuotes(pairs: Pair[]): Record<string, CoinQuote> {
   const quotes: Record<string, CoinQuote> = {}
   for (const pair of pairs) {
-    if (pair.chainId && pair.chainId !== 'solana') continue
-    const mint = pair.baseToken?.address
-    const priceUsd = Number(pair.priceUsd)
-    if (!mint || !Number.isFinite(priceUsd) || priceUsd <= 0) continue
+    if (pair?.chainId && pair.chainId !== 'solana') continue
+    const mint = pair?.baseToken?.address
+    const priceUsd = cleanAmount(pair?.priceUsd)
+    if (typeof mint !== 'string' || !isSolanaAddress(mint) || !priceUsd) continue
 
-    const liquidityUsd = pair.liquidity?.usd ?? null
+    const liquidityUsd = cleanAmount(pair.liquidity?.usd)
     const best = quotes[mint]
     if (best && (best.liquidityUsd ?? 0) >= (liquidityUsd ?? 0)) continue
     quotes[mint] = {
-      symbol: pair.baseToken?.symbol?.slice(0, 16).toLowerCase() || 'unnamed',
+      symbol: symbolOf(pair.baseToken?.symbol),
       priceUsd,
       liquidityUsd,
-      marketCapUsd: pair.marketCap ?? pair.fdv ?? null,
+      marketCapUsd: cleanAmount(pair.marketCap) ?? cleanAmount(pair.fdv),
     }
   }
   return quotes
@@ -293,5 +302,5 @@ export async function searchCoins(
   const answer = (await getJson(`${SEARCH_URL}?${query}`)) as {
     pairs?: Pair[] | null
   }
-  return readQuotes(answer.pairs ?? [])
+  return readQuotes(Array.isArray(answer?.pairs) ? answer.pairs : [])
 }
