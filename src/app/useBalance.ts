@@ -13,7 +13,11 @@ export interface WalletBalance {
 }
 
 /** Links the wallet from last time, and keeps an eye on what is in it. */
-export function useBalance(address: string | null, wanted: boolean) {
+export function useBalance(
+  address: string | null,
+  wanted: boolean,
+  live: boolean,
+) {
   const [found, setFound] = useState<WalletBalance>({
     balance: null,
     failed: false,
@@ -22,7 +26,8 @@ export function useBalance(address: string | null, wanted: boolean) {
   const [latest] = useBook().trades
   const moment = latest ? `${latest.id} ${latest.status}` : ''
 
-  useEffect(() => reconnect(), [])
+  // Practice never talks to a wallet.
+  useEffect(() => (live ? reconnect() : undefined), [live])
 
   useEffect(() => {
     if (!address || !wanted) return

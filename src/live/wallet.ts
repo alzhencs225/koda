@@ -7,10 +7,14 @@ import type {
 } from '@wallet-standard/features'
 import { useSyncExternalStore } from 'react'
 import { vault } from '../state/vault'
+import { cleanText } from '../utils/clean'
+import { isSolanaAddress } from '../utils/validation'
 import { toBase58 } from './addresses'
 
-// One wallet connection for the whole app. koda remembers which wallet you
-// linked, and asks that wallet again next time. koda never sees a key: it can only ask the wallet, and you answer there.
+// One wallet connection for the whole app. Nothing here runs by itself: a wallet
+// is asked for the first time when you click connect, and only live mode links
+// it again later. koda never sees a key. It can only ask, and you answer in the
+// wallet.
 
 export type Connection =
   | { status: 'idle'; message?: string }
@@ -39,7 +43,9 @@ let connection: Connection = { status: 'idle' }
 let attempt = 0
 let stopListening = () => {}
 
-export const nameOf = (wallet: Wallet) => wallet.name.toLowerCase()
+/** A browser extension chose this name, so it is cleaned like other text. */
+export const nameOf = (wallet: Wallet) =>
+  cleanText(wallet.name, 30).toLowerCase() || 'unnamed wallet'
 
 function publish(next: Connection) {
   connection = next
@@ -60,14 +66,20 @@ function subscribe(listener: () => void): () => void {
 function canConnect(wallet: Wallet): wallet is ConnectableWallet {
   return (
     'standard:connect' in wallet.features &&
-    wallet.chains.some((chain) => chain.startsWith('solana:'))
+    wallet.chains.includes(MAINNET)
   )
 }
 
-const findSolanaAccount = (accounts: readonly WalletAccount[]) =>
-  accounts.find((account) =>
-    account.chains.some((chain) => chain.startsWith('solana:')),
+/** An account on the real Solana, and the wanted one when it is there. */
+export function pickAccount(
+  accounts: readonly WalletAccount[],
+  wanted?: string,
+): WalletAccount | undefined {
+  const usable = accounts.filter(
+    ({ address, chains }) => chains.includes(MAINNET) && isSolanaAddress(address),
   )
+  return usable.find(({ address }) => address === wanted) ?? usable[0]
+}
 
 export function useWallets(): ConnectableWallet[] {
   return useSyncExternalStore(subscribe, registry.get).filter(canConnect)
@@ -83,25 +95,48 @@ export function useConnection(): Connection {
 export const addressOf = (current: Connection) =>
   current.status === 'connected' ? current.account.address : null
 
-/** Remembers the wallet's name, or forgets it with an empty one. */
-function remember(name: string) {
+interface Linked {
+  name: string
+  address: string
+}
+
+/** Remembers the wallet and the account you picked, or forgets both. */
+function remember(linked: Linked | null) {
   try {
-    vault.setItem(LINKED_KEY, name)
+    vault.setItem(LINKED_KEY, linked ? JSON.stringify(linked) : '')
   } catch {
     // Without storage you link it again next time.
   }
 }
 
-/** Links the wallet from last time again, without a popup. */
+/** Null when nothing is linked. Older versions saved only a name: ask again. */
+export function readLinked(text: string | null): Linked | null {
+  try {
+    const { name, address } = JSON.parse(text || 'null') as Partial<Linked>
+    return typeof name === 'string' && address && isSolanaAddress(address)
+      ? { name, address }
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Links the wallet from last time again, without a popup. Only for live mode, so
+ * practice never talks to a wallet.
+ */
 export function reconnect(): () => void {
   let stop = () => {}
   const look = () => {
-    const name = vault.getItem(LINKED_KEY)
-    if (!name || connection.status !== 'idle') return
-    const wallet = registry.get().filter(canConnect).find((item) => item.name === name)
+    const linked = readLinked(vault.getItem(LINKED_KEY))
+    if (!linked || connection.status !== 'idle') return
+    const wallet = registry
+      .get()
+      .filter(canConnect)
+      .find((item) => item.name === linked.name)
     if (!wallet) return
     stop()
-    void connect(wallet, true)
+    void connect(wallet, linked.address)
   }
   // Some wallets show up a moment after the page.
   stop = registry.on('register', look)
@@ -109,8 +144,13 @@ export function reconnect(): () => void {
   return () => stop()
 }
 
-/** A silent try never opens a popup. It only works if you linked it before. */
-export async function connect(wallet: ConnectableWallet, silent = false) {
+/**
+ * With the address from last time it is a silent try: no popup, and only that
+ * same account counts.
+ */
+export async function connect(wallet: ConnectableWallet, address?: string) {
+  const silent = address !== undefined
+  letGo()
   attempt += 1
   const thisAttempt = attempt
   publish({ status: 'connecting', wallet })
@@ -119,7 +159,14 @@ export async function connect(wallet: ConnectableWallet, silent = false) {
       'standard:connect'
     ].connect(silent ? { silent } : undefined)
     if (thisAttempt !== attempt) return
-    const account = findSolanaAccount(accounts)
+    const account = pickAccount(accounts, address)
+    if (silent && account && account.address !== address) {
+      publish({
+        status: 'idle',
+        message: `${nameOf(wallet)} has another account open now. connect it again to use it.`,
+      })
+      return
+    }
     if (!account) {
       publish({
         status: 'idle',
@@ -130,8 +177,8 @@ export async function connect(wallet: ConnectableWallet, silent = false) {
       return
     }
     publish({ status: 'connected', wallet, account })
-    remember(wallet.name)
-    followChanges(wallet)
+    remember({ name: wallet.name, address: account.address })
+    followChanges(wallet, account.address)
   } catch {
     if (thisAttempt !== attempt) return
     publish({
@@ -144,19 +191,29 @@ export async function connect(wallet: ConnectableWallet, silent = false) {
 }
 
 /** Follows account changes that happen inside the wallet itself. */
-function followChanges(wallet: Wallet) {
-  stopListening()
+function followChanges(wallet: Wallet, first: string) {
+  let address = first
   if (!('standard:events' in wallet.features)) return
   const { on } = (wallet.features as StandardEventsFeature)['standard:events']
   stopListening = on('change', ({ accounts }) => {
     if (!accounts) return
-    const account = findSolanaAccount(accounts)
-    publish(
-      account
-        ? { status: 'connected', wallet, account }
-        : { status: 'idle', message: 'wallet disconnected.' },
-    )
+    const account = pickAccount(accounts, address)
+    if (!account) {
+      // Coming back needs a new click.
+      letGo()
+      publish({ status: 'idle', message: 'wallet disconnected.' })
+      return
+    }
+    address = account.address
+    publish({ status: 'connected', wallet, account })
+    remember({ name: wallet.name, address })
   })
+}
+
+/** Stops hearing from the wallet that was linked before. */
+function letGo() {
+  stopListening()
+  stopListening = () => {}
 }
 
 export function cancelConnect() {
@@ -166,10 +223,9 @@ export function cancelConnect() {
 
 export async function disconnect(wallet: Wallet) {
   attempt += 1
-  stopListening()
-  stopListening = () => {}
+  letGo()
   publish({ status: 'idle', message: 'wallet disconnected.' })
-  remember('')
+  remember(null)
   if (!('standard:disconnect' in wallet.features)) return
   try {
     await (wallet.features as StandardDisconnectFeature)[
@@ -206,6 +262,8 @@ export async function askWallet(
       transaction,
       chain: MAINNET,
     })
+    // Anything else is no proof that it was sent.
+    if (signature.length !== 64) throw new Error('no usable answer')
     return toBase58(signature)
   } catch (error) {
     const { code, message = '' } = error as { code?: number; message?: string }
