@@ -184,12 +184,17 @@ or Jupiter.
 
 ## How it was made
 
-Most of this code was written with [Claude Code](https://claude.com/claude-code),
+I did all planning, framework, and research beforehand on how I could execute this
+project. Claude Code was used in the design and execution of planning in this
+project.
+
+Most of the code was written with [Claude Code](https://claude.com/claude-code),
 directed by me. That includes the live mode, the losing streak rule, the never
-buy list, the trade highlights, the trader reports and the trader finder. I typed some of the website text and styles
-by hand. The product research included
-[mofo.gg](https://mofo.gg), a copy trading bot for Telegram. No code, text or
-images were taken from it.
+buy list, the trade highlights, the trader reports and the trader finder. I typed
+some of the website text and styles by hand.
+
+Later research, done with Claude Code, included [mofo.gg](https://mofo.gg), a copy
+trading bot for Telegram. No code, text or images were taken from it.
 
 ## License
 
