@@ -15,7 +15,7 @@ export interface BoardEntry {
   coins: number
   finished: number
   won: number
-  /** What the same amount on every coin would have made per coin, in percent. */
+  /** What copying their middle coin would have made, in percent. */
   perCoinPct: number
   verdict: Report['verdict']
 }
@@ -59,8 +59,13 @@ export function withEntry(
   const others = list.filter((item) => item.wallet !== wallet)
   const { rounds, finished, won, verdict } = report
   if (rounds.length === 0) return others
+  // The middle one, so a single lucky coin cannot win the first place.
+  const sorted = rounds.map((round) => round.copyPct).sort((a, b) => a - b)
+  const half = Math.floor(sorted.length / 2)
   const perCoinPct =
-    rounds.reduce((sum, round) => sum + round.copyPct, 0) / rounds.length
+    sorted.length % 2 === 1
+      ? sorted[half]
+      : (sorted[half - 1] + sorted[half]) / 2
   const entry = {
     wallet,
     at,

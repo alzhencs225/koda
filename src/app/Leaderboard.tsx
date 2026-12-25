@@ -30,8 +30,8 @@ function Leaderboard({ mode, follows, onCopy }: LeaderboardProps) {
     <section className="finder">
       <h2>your leaderboard</h2>
       <p className="fine">
-        everyone you got a report on, ranked by what a copy would have made per
-        coin. the past does not say what comes next.
+        everyone you got a report on, ranked by what copying their typical coin
+        would have made, so one lucky win does not count much. the past does not say what comes next.
       </p>
       <ol className="rows">
         {board.slice(0, all ? undefined : SHOWN).map((item) => {
@@ -60,7 +60,7 @@ function Leaderboard({ mode, follows, onCopy }: LeaderboardProps) {
                   <b className={toneOf(item.perCoinPct)}>
                     {formatSignedPercent(item.perCoinPct)}
                   </b>
-                  <span>per coin</span>
+                  <span>typical coin</span>
                 </p>
                 <div className="row-buttons">
                   <button

@@ -37,8 +37,8 @@ The five characters on the website trade in a made-up market. They are only a de
   what copying them would have made
 - A report on any wallet: coins won, profit, how long they hold, and warnings
   about lucky wins, losers they still hold and trades too fast to copy
-- Your own leaderboard: every wallet you got a report on, best result per coin
-  first. It stays in your browser.
+- Your own leaderboard: every wallet you got a report on, ranked by their
+  typical coin, so one lucky win does not count much. It stays in your browser.
 - Practice limit orders: buy by itself once the price fell as far as you chose
 - Three ways to size a copy: a fixed amount, a share of your money, or a share
   of their buy with a cap

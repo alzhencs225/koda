@@ -26,6 +26,17 @@ it('keeps one place per wallet, with the newest result', () => {
   expect(withEntry(second, 'a', empty, AT)).toEqual([])
 })
 
+it('does not let one lucky coin win the first place', () => {
+  const lucky = {
+    ...report(0, 'worth a look'),
+    rounds: [{ copyPct: 1_000 }, { copyPct: -3 }, { copyPct: -5 }],
+  } as unknown as Report
+  const board = withEntry([], 'lucky', lucky, AT)
+  expect(board[0].perCoinPct).toBe(-3)
+  const better = withEntry(board, 'steady', report(5, 'worth a look'), AT)
+  expect(better[0].wallet).toBe('steady')
+})
+
 it('ignores damaged saved data', () => {
   expect(readBoard('nope')).toEqual([])
   expect(readBoard('{"a":1}')).toEqual([])
