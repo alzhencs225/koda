@@ -19,7 +19,7 @@ function AgreeDemo() {
   }
 
   return (
-    <section className="band agree-band">
+    <section className="agree-band">
       <div>
         <h2>wait until more of them agree</h2>
         <p className="lead">

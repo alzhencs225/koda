@@ -96,7 +96,7 @@ function LiveDemo() {
         <ValueChart points={account.history} start={STARTING_CASH_USD} />
       </div>
       <ol className="demo-feed">
-        {account.activity.slice(0, 5).map((item) => (
+        {account.activity.slice(0, 7).map((item) => (
           <li key={item.id} className={item.outcome}>
             <strong>
               {WORDS[item.outcome]} {item.symbol}

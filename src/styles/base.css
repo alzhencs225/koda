@@ -1,8 +1,8 @@
 :root {
-  --night: #050607;
-  --deep: #0c0e10;
-  --raised: #15181b;
-  --line: #23282c;
+  --night: #0a0b0c;
+  --deep: #101213;
+  --raised: #1b1c1d;
+  --line: #2b2d2f;
   --edge: #626d75;
   --ink: #f3f5f4;
   --mist: #a9b4ba;
@@ -11,9 +11,11 @@
   --loss: #ff8a78;
   --up: #2fb57c;
   --down: #e8604c;
-  --radius: 8px;
+  --radius: 4px;
   /* For panels and dialogs, which are bigger. */
-  --radius-large: 12px;
+  --radius-large: 6px;
+  /* The space left and right of the content, on every page. */
+  --gutter: max(20px, calc((100vw - 1200px) / 2));
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: dark;
 }
@@ -169,7 +171,7 @@ button:disabled {
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 32%;
+  border-radius: var(--radius);
 }
 
 /* ------------------------------------------------- Rules, used on both pages */
@@ -231,7 +233,7 @@ button:disabled {
   align-items: center;
   padding: 3px 8px;
   border-bottom: 2px solid var(--moon);
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--raised);
   font-weight: 600;
 }

@@ -1,18 +1,15 @@
 import { useEffect } from 'react'
-import TraderFace from '../components/TraderFace'
 import Wordmark from '../components/Wordmark'
-import { SAMPLE_TRADERS } from '../engine/sampleData'
 import { update } from '../state/store'
 import type { Mode } from '../types/koda'
 import AgreeDemo from './AgreeDemo'
-import LakeScene from './LakeScene'
 import LiveDemo from './LiveDemo'
+import MirrorScene from './MirrorScene'
 import RealTrades from './RealTrades'
 import RulesDemo from './RulesDemo'
 import SafetyPromise from './SafetyPromise'
 import SiteFooter from './SiteFooter'
 import TargetDemo from './TargetDemo'
-import TradeStory from './TradeStory'
 import { useTitle } from '../utils/useTitle'
 
 const WHY =
@@ -172,10 +169,9 @@ function LandingPage() {
         <Wordmark href="#/" />
         <nav aria-label="site">
           <a href="#how">how it works</a>
-          <a href="#safety">security</a>
-          <a href="#trades">real trades</a>
           <a href="#rules">rules</a>
-          <a href="#modes">practice and live</a>
+          <a href="#trades">real trades</a>
+          <a href="#safety">security</a>
           <a href="#questions">questions</a>
         </nav>
         <a className="button primary" href="#/app">
@@ -185,7 +181,7 @@ function LandingPage() {
 
       <main>
         <section className="hero">
-          <LakeScene />
+          <MirrorScene />
           <div className="hero-text">
             <h1>
               <span>they trade.</span> <span>koda mirrors it.</span>
@@ -196,93 +192,53 @@ function LandingPage() {
               one.
             </p>
             <a
-              className="button primary large"
+              className="button solid large"
               href="#/app"
               onClick={openIn('practice')}
             >
               try it with a pretend $1,000
             </a>
             <p className="hero-note">
-              free, open source, no account needed.{' '}
-              <a href="#safety">your keys never leave your wallet.</a>
+              free, open source, no account needed. the chart is an example.
             </p>
           </div>
         </section>
 
-        <section className="why">
-          <p>
-            {WHY}
-          </p>
-        </section>
-
-        <TradeStory />
-
-        <SafetyPromise />
-
-        <RealTrades />
-
-        <section className="band demo-band">
-          <h2>the autopilot, running here</h2>
-          <p className="lead">
-            the same code as in the app, copying five made-up traders in a made-up
-            market. koda played 40 runs and shows you one of the good ones.
-          </p>
+        <section id="how" className="band">
+          <div className="band-head">
+            <h2>the autopilot, running here</h2>
+            <p className="lead">{WHY}</p>
+          </div>
           <LiveDemo />
+          <p className="fine under">
+            the same code as in the app, copying five made-up traders in a
+            made-up market. koda played 40 runs and shows you one of the good
+            ones.
+          </p>
         </section>
 
         <section id="rules" className="band rules-band">
           <RulesDemo />
         </section>
 
-        <AgreeDemo />
+        <div className="band pair">
+          <AgreeDemo />
+          <TargetDemo />
+        </div>
 
-        <TargetDemo />
+        <RealTrades />
 
-        <section className="band crew">
-          <h2>the demo crew</h2>
-          <ul>
-            {SAMPLE_TRADERS.map((trader) => (
-              <li key={trader.id}>
-                <TraderFace id={trader.id} />
-                <h3>
-                  {trader.name}, the {trader.style}
-                </h3>
-                <p>{trader.description}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <SafetyPromise />
 
-        <section id="modes" className="band modes-band">
-          <h2>practice and live</h2>
-          <div className="mode-cards">
-            {MODES.map(({ mode, title, text, facts }) => (
-              <article key={mode} className={`mode-card ${mode}`}>
-                <h3>{title}</h3>
-                <p>{text}</p>
-                <ul>
-                  {facts.map((fact) => (
-                    <li key={fact}>{fact}</li>
-                  ))}
-                </ul>
-                <a
-                  className={mode === 'practice' ? 'button primary' : 'button'}
-                  href="#/app"
-                  onClick={openIn(mode)}
-                >
-                  open {mode} mode
-                </a>
-              </article>
-            ))}
+        <section id="compare" className="band">
+          <div className="band-head">
+            <h2>koda and mofo.gg</h2>
+            <p className="lead">
+              both copy traders. mofo trades for you while you are away, from a
+              wallet it makes. koda asks you each time, and never holds your
+              keys.
+            </p>
           </div>
-        </section>
-
-        <section id="compare" className="band compare">
-          <h2>koda and mofo.gg</h2>
-          <p className="lead">
-            both copy traders. mofo trades for you while you are away, from a
-            wallet it makes. koda asks you each time, and never holds your keys.
-          </p>
           <div className="compare-table" tabIndex={0} role="region" aria-label="koda and mofo.gg compared">
             <table>
               <thead>
@@ -303,7 +259,7 @@ function LandingPage() {
               </tbody>
             </table>
           </div>
-          <p className="fine">
+          <p className="fine under">
             from mofo's own public docs on {COMPARED_ON}. it may have changed.
             koda is not connected to mofo.gg.
           </p>
@@ -321,15 +277,25 @@ function LandingPage() {
           </div>
         </section>
 
-        <section className="closing">
-          <h2>try it without a wallet, an email or any money.</h2>
-          <a
-            className="button primary large"
-            href="#/app"
-            onClick={openIn('practice')}
-          >
-            open practice mode
-          </a>
+        <section id="modes" className="mode-halves" aria-label="practice and live">
+          {MODES.map(({ mode, title, text, facts }) => (
+            <article key={mode} className={mode}>
+              <h2>{title}</h2>
+              <p>{text}</p>
+              <ul>
+                {facts.map((fact) => (
+                  <li key={fact}>{fact}</li>
+                ))}
+              </ul>
+              <a
+                className={mode === 'practice' ? 'button solid large' : 'button large'}
+                href="#/app"
+                onClick={openIn(mode)}
+              >
+                open {mode} mode
+              </a>
+            </article>
+          ))}
         </section>
       </main>
 

@@ -37,7 +37,14 @@ function TargetDemo() {
     ((1 + percent / 100) * (1 + COPY_GAP)) / (1 - COPY_GAP)
 
   return (
-    <section className="band target-band">
+    <section className="target-band">
+      <div>
+        <h2>decide when to get out</h2>
+        <p className="lead">
+          choose how far up and how far down. koda sells once the price gets
+          there. in a fast fall, you can get less. this price is an example.
+        </p>
+      </div>
       <div className="target-demo">
         <div className="target-plot">
           <svg
@@ -104,16 +111,6 @@ function TargetDemo() {
             : won
               ? 'your target was reached, so koda sold.'
               : 'your stop was reached, so koda sold.'}
-        </p>
-      </div>
-      <div>
-        <h2>decide when to get out</h2>
-        <p className="lead">
-          choose how far up and how far down. koda sells once the price gets
-          there. in a fast fall, the price you get can be lower.
-        </p>
-        <p className="fine">
-          an example price, with copy costs included.
         </p>
       </div>
     </section>

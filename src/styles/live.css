@@ -12,13 +12,9 @@
   margin-left: 10px;
   padding: 2px 10px;
   border: 1px solid var(--edge);
-  border-radius: 6px;
+  border-radius: var(--radius);
   color: var(--mist);
   font-size: 0.875rem;
-}
-
-.scan {
-  margin-top: 48px;
 }
 
 .scan-scroll {
@@ -32,7 +28,7 @@
 }
 
 .scan :is(th, td) {
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
   text-align: right;
   white-space: nowrap;
@@ -54,6 +50,7 @@
 }
 
 .scan tbody tr {
+  cursor: pointer;
   transition: background-color 0.2s;
 }
 
@@ -316,40 +313,6 @@
   color: var(--mist);
 }
 
-/* The safety promise on the website. */
-
-.safety ul {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 36px 56px;
-  margin: 48px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.safety li {
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-}
-
-.safety li p {
-  margin-top: 8px;
-  color: var(--mist);
-}
-
-.safety-limits {
-  max-width: 68ch;
-  margin-top: 40px;
-  color: var(--mist);
-}
-
-@media (max-width: 760px) {
-  .safety ul {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
-}
-
 /* The 12 words of a koda account. */
 
 .word-grid {
@@ -417,6 +380,22 @@
   color: var(--mist);
 }
 
+/* The two ways to start, side by side. */
+.ways {
+  padding-block: 28px;
+  border-block: 1px solid var(--line);
+}
+
+/* As high as the button next to the other heading, so the two line up. */
+.ways h2 {
+  margin-bottom: 14px;
+  line-height: 36px;
+}
+
+.ways .section-head h2 {
+  margin: 0;
+}
+
 /* ------------------------------------------------- Reports and the finder */
 
 .report {
@@ -428,7 +407,7 @@
 .report-verdict {
   width: fit-content;
   padding: 5px 14px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--raised);
   font-weight: 650;
 }

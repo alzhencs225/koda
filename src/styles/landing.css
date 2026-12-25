@@ -5,7 +5,8 @@
   display: flex;
   align-items: center;
   gap: 28px;
-  padding: 12px max(20px, calc((100vw - 1160px) / 2));
+  height: 64px;
+  padding-inline: var(--gutter);
   border-bottom: 1px solid var(--line);
   background: var(--night);
 }
@@ -13,8 +14,8 @@
 .site-bar nav {
   display: flex;
   flex: 1;
-  justify-content: center;
   gap: 28px;
+  padding-left: 20px;
 }
 
 .site-bar nav a,
@@ -29,352 +30,196 @@
   text-decoration: underline;
 }
 
+.site-bar .button {
+  min-height: 40px;
+}
+
+.landing {
+  overflow-x: clip;
+}
+
 .band {
-  padding: clamp(56px, 7vw, 96px) max(20px, calc((100vw - 1120px) / 2));
+  padding: clamp(56px, 7vw, 104px) var(--gutter);
+}
+
+.band + .band {
+  padding-top: 0;
 }
 
 .landing h2 {
-  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
-  letter-spacing: -0.025em;
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
 }
 
 .lead {
-  max-width: 34em;
-  margin-top: 16px;
+  max-width: 36em;
   color: var(--mist);
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
+}
+
+/* The heading on the left, and what it means on the right. */
+.band-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 16px 48px;
+  margin-bottom: 36px;
+}
+
+.under {
+  max-width: 60em;
+  margin-top: 16px;
 }
 
 /* ----------------------------------------------------------------- Hero */
 
+/* Their half is dark and yours is yellow. Everything hangs on the line between
+   them, which sits at --middle. */
 .hero {
+  --middle: 47%;
+
   position: relative;
-  display: grid;
-  height: calc(100svh - 68px);
-  min-height: 620px;
-  max-height: 980px;
+  height: calc(100svh - 64px);
+  min-height: 600px;
+  max-height: 1000px;
   overflow: hidden;
+  background: linear-gradient(
+    var(--night) var(--middle),
+    var(--moon) var(--middle)
+  );
 }
 
-.lake {
-  /* Sits low, so the lines stay clear of the text. */
+.mirror > div {
   position: absolute;
-  inset: 20% 0 auto;
-  width: 100%;
-  height: 100%;
+  right: 0;
+  left: 52%;
 }
 
-.lake-labels {
-  font-size: 19px;
-  font-weight: 600;
+.theirs {
+  top: 0;
+  height: var(--middle);
 }
 
-.ripples {
-  opacity: 0.7;
+.yours {
+  top: var(--middle);
+  bottom: 0;
+}
+
+.mirror-bars {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  height: 84%;
+}
+
+/* A reflection is a little shorter than the real thing. */
+.yours .mirror-bars {
+  top: 0;
+  bottom: auto;
+  align-items: flex-start;
+  height: 58%;
+}
+
+.mirror i {
+  flex: 1;
+  margin-right: clamp(2px, 0.25vw, 5px);
+  background: #26292b;
+  transform-origin: bottom;
+}
+
+.mirror .in-trade {
+  background: var(--moon);
+}
+
+.yours i {
+  background: #e3b82a;
+  transform-origin: top;
+}
+
+.yours .in-trade {
+  background: var(--night);
+}
+
+.mirror span {
+  position: absolute;
+  bottom: calc(var(--y) + 10px);
+  left: var(--x);
+  font-weight: 650;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Stands over the lower bars before the buy. */
+.mirror .mirror-buy {
+  transform: translateX(calc(-100% + 0.5vw));
+}
+
+.yours span {
+  top: calc(var(--y) + 10px);
+  bottom: auto;
+  color: var(--night);
 }
 
 .hero-text {
-  position: relative;
-  width: 100%;
-  max-width: 1160px;
-  margin: 0 auto;
-  padding: clamp(36px, 7vh, 84px) 20px 0;
+  position: absolute;
+  top: var(--middle);
+  left: var(--gutter);
+  width: min(46vw, 580px);
+  color: var(--night);
 }
 
 .hero h1 {
-  font-size: clamp(2.75rem, 6.6vw, 5.25rem);
-  letter-spacing: -0.04em;
-  line-height: 1;
+  /* The first of the two lines stands above the middle. */
+  margin-top: -1.2em;
+  font-size: clamp(2.5rem, min(6.1vw, 11svh), 5.375rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.14;
+  white-space: nowrap;
 }
 
 .hero h1 span {
   display: block;
 }
 
+.hero h1 span:first-child {
+  padding-bottom: 0.06em;
+  color: var(--ink);
+}
+
 .hero-text > p:not(.hero-note) {
-  max-width: 29em;
-  margin: 22px 0 26px;
-  font-size: 1.125rem;
+  max-width: 28em;
+  margin: 10px 0 24px;
+  font-size: clamp(1rem, 1.4vw, 1.1875rem);
 }
 
 .hero-note {
-  /* Two short lines, so it stays clear of the chart. */
-  max-width: 19em;
   margin-top: 14px;
-  color: var(--mist);
-}
-
-/* On a low laptop screen the text gets smaller, so it stays off the lines. */
-@media (min-width: 760px) and (max-height: 780px) {
-  .hero-text {
-    padding-top: 28px;
-  }
-
-  .hero h1 {
-    font-size: clamp(2.75rem, 8.4svh, 4.5rem);
-  }
-
-  .hero-text > p:not(.hero-note) {
-    margin: 14px 0 18px;
-    font-size: 1.0625rem;
-  }
-
-  .lake {
-    top: 27%;
-  }
-
-  .hero-note {
-    margin-top: 10px;
-    font-size: 0.9375rem;
-  }
-}
-
-/* The smallest phones need more room above the lines. */
-@media (max-width: 420px) and (max-height: 740px) {
-  .hero {
-    min-height: 760px;
-  }
-
-  .hero h1 {
-    font-size: clamp(2.25rem, 11.5vw, 2.75rem);
-  }
-}
-
-/* ------------------------------------------------------------------ Why */
-
-.why {
-  padding: clamp(56px, 7vw, 96px) max(20px, calc((100vw - 1120px) / 2)) 0;
-}
-
-.why p {
-  max-width: 32em;
-  font-size: clamp(1.25rem, 2.2vw, 1.625rem);
-  line-height: 1.45;
-}
-
-/* --------------------------------------------------------- Real trades */
-
-.winners {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-top: 48px;
-}
-
-.winners li {
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-large);
-}
-
-.winners li > p:first-child {
-  font-size: 1.1875rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.winners strong {
-  display: block;
-  margin: 6px 0 10px;
-  font-size: clamp(2.25rem, 4vw, 3rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1;
-}
-
-.winners .proof {
-  display: flex;
-  gap: 14px;
-  margin-top: 16px;
-  color: var(--mist);
   font-size: 0.9375rem;
 }
 
-.winners .proof a:hover {
-  color: var(--moon);
-}
-
-/* ---------------------------------------------------------------- Story */
-
-.story {
-  --p: 0;
-  height: 320vh;
-}
-
-.story-stage {
-  position: sticky;
-  top: 68px;
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  align-items: center;
-  gap: 60px;
-  height: calc(100svh - 68px);
-  max-width: 1160px;
-  margin: 0 auto;
-  padding: 20px;
-}
-
-.story-steps {
-  display: grid;
-}
-
-.story-steps li {
-  grid-area: 1 / 1;
-  opacity: 0;
-  transform: translateY(10px);
-  visibility: hidden;
-  /* The old step leaves quickly, before the new one comes in. */
-  transition:
-    opacity 0.12s,
-    transform 0.12s,
-    visibility 0.12s;
-}
-
-.story-steps li.current {
-  opacity: 1;
-  transform: none;
-  visibility: visible;
-  transition:
-    opacity 0.35s 0.12s,
-    transform 0.3s 0.12s var(--ease),
-    visibility 0s 0.12s;
-}
-
-.story-steps p {
-  max-width: 26em;
-  margin-top: 18px;
-  color: var(--mist);
-  font-size: 1.1875rem;
-}
-
-.story-scene {
-  position: relative;
-  border-radius: var(--radius-large);
-  background: var(--deep);
-  overflow: hidden;
-}
-
-.story-side p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  min-height: 84px;
-  padding: 20px 24px;
-  font-weight: 600;
-}
-
-.story-side .face,
-.you-dot {
-  width: 40px;
-  height: 40px;
-}
-
-.you-dot {
-  border-radius: 50%;
-  background: var(--moon);
-}
-
-.story-side svg:not(.face) {
-  display: block;
-  width: 100%;
-  height: clamp(110px, 22vh, 190px);
-}
-
-.story-side path {
-  vector-effect: non-scaling-stroke;
-}
-
-.story-side > svg path {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-
-.story-side > svg {
-  clip-path: inset(-10px calc(100% - var(--p) * 100%) -10px 0);
-}
-
-.yours {
-  border-top: 1px solid var(--line);
-  background: var(--raised);
-}
-
-.yours > svg {
-  /* You join in once the rules have passed, about halfway through. */
-  clip-path: inset(-10px calc(100% - var(--p) * 100%) -10px 50%);
-}
-
-.yours > svg path {
-  stroke: var(--moon);
-}
-
-.story-tag {
-  padding: 5px 13px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--night);
-  font-size: 0.9375rem;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.yours .story-tag {
-  background: var(--moon);
-}
-
-.story .from-0,
-.story[data-step='2'] .from-2,
-.story[data-step='3'] :is(.from-2, .from-3) {
-  opacity: 1;
-  transform: none;
-}
-
-.story-checks {
-  position: absolute;
-  top: 50%;
-  left: 24px;
-  display: grid;
-  gap: 8px;
-  transform: translateY(-50%);
-}
-
-.story-checks li {
-  width: fit-content;
-  padding: 10px 18px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
+/* On the yellow parts, buttons and the focus ring are dark. */
+.solid {
+  border-color: var(--night);
   background: var(--night);
-  opacity: 0;
-  transition: opacity 0.25s;
+  color: var(--ink);
 }
 
-.story-checks li::before {
-  content: '✓';
-  margin-right: 9px;
-  color: var(--gain);
-  font-weight: 700;
-}
-
-.story-checks li:nth-child(2) {
-  transition-delay: 0.12s;
-}
-
-.story-checks li:nth-child(3) {
-  transition-delay: 0.24s;
-}
-
-.story[data-step='1'] .story-checks li {
-  opacity: 1;
-  transform: none;
+:is(.hero, .mode-halves .practice) :focus-visible {
+  outline-color: var(--night);
 }
 
 /* ----------------------------------------------------------------- Demo */
 
 .demo-window {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
-  margin-top: 44px;
+  grid-template-columns: 1.9fr 1fr;
+  height: 500px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-large);
   background: var(--deep);
   overflow: hidden;
@@ -387,18 +232,18 @@
 
 .demo-value > p,
 .demo-value > strong {
-  padding-inline: 30px;
+  padding-inline: 28px;
 }
 
 .demo-value > p {
-  padding-top: 28px;
+  padding-top: 24px;
   color: var(--mist);
 }
 
 .demo-value > strong {
-  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-size: clamp(2.25rem, 4.6vw, 3.5rem);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
   line-height: 1.1;
 }
 
@@ -408,16 +253,13 @@
 }
 
 .demo-feed {
-  /* Fills the row without making it taller. */
-  min-height: 420px;
-  contain: size;
-  padding: 18px;
-  background: var(--raised);
+  padding: 8px 24px;
+  border-left: 1px solid var(--line);
   overflow: hidden;
 }
 
 .demo-feed li {
-  padding: 13px 10px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -436,19 +278,21 @@
 .rules-band {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: clamp(40px, 7vw, 90px);
+  gap: clamp(40px, 6vw, 80px);
 }
 
 .rules-band h2 + p {
-  margin: 16px 0 24px;
+  margin: 14px 0 28px;
   color: var(--mist);
   font-size: 1.0625rem;
 }
 
 .demo-buys {
   display: grid;
-  gap: 10px;
+  grid-auto-rows: 1fr;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-large);
+  overflow: hidden;
 }
 
 .demo-buys li {
@@ -457,13 +301,16 @@
   align-items: center;
   gap: 16px;
   min-height: 84px;
-  padding: 14px 20px;
-  border-radius: var(--radius);
+  padding: 14px 24px;
   background: var(--deep);
   color: var(--mist);
   transition:
     background 0.2s,
     color 0.2s;
+}
+
+.demo-buys li + li {
+  border-top: 1px solid var(--line);
 }
 
 .demo-buys .copied {
@@ -484,42 +331,60 @@
   font-weight: 650;
 }
 
-/* ---------------------------------------------------------------- Agree */
+/* ---------------------------------------------------- Agree and targets */
 
-.agree-band {
+.pair {
   display: grid;
-  grid-template-columns: 1fr 1.1fr;
-  align-items: center;
-  gap: clamp(40px, 7vw, 90px);
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(40px, 6vw, 80px);
 }
 
-.agree {
-  padding: 28px;
+/* Both halves share the same two rows, so their boxes line up. */
+.pair > section {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 28px;
+}
+
+.pair .lead {
+  margin-top: 14px;
+}
+
+.agree,
+.target-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-large);
   background: var(--deep);
 }
 
 .agree-crew {
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(5, 1fr);
-  gap: 10px;
+  align-items: center;
+  gap: 6px;
 }
 
 .agree-crew button {
   flex-direction: column;
   justify-content: flex-start;
   gap: 12px;
-  padding: 16px 4px;
+  padding: 14px 2px;
   border-color: transparent;
-  border-radius: var(--radius);
   color: var(--mist);
   font-size: 0.875rem;
+  line-height: 1.3;
   white-space: normal;
 }
 
 .agree-crew .face {
-  width: 64px;
-  height: 64px;
+  width: 60px;
+  height: 60px;
   opacity: 0.45;
   transition: opacity 0.2s;
 }
@@ -538,22 +403,27 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  margin: 22px 0;
 }
 
-.agree-result {
-  padding: 18px 22px;
-  border-radius: var(--radius);
-  background: var(--raised);
+.agree-result,
+.target-result {
+  margin: 0 -24px -24px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--line);
   transition:
     background-color 0.3s,
     color 0.3s;
 }
 
-.agree-result strong {
+:is(.agree-result, .target-result) strong {
   display: block;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
+}
+
+.agree {
+  overflow: hidden;
 }
 
 .agreed .agree-result {
@@ -561,31 +431,9 @@
   color: var(--night);
 }
 
-/* -------------------------------------------------------------- Targets */
-
-.target-band {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  align-items: center;
-  gap: clamp(40px, 7vw, 90px);
-  padding-top: 0;
-}
-
-.target-band .fine {
-  margin-top: 16px;
-}
-
-.target-demo {
-  display: grid;
-  gap: 18px;
-  padding: 28px;
-  border-radius: var(--radius-large);
-  background: var(--deep);
-}
-
 .target-plot {
   position: relative;
-  height: 240px;
+  height: 210px;
 }
 
 .target-plot svg {
@@ -601,7 +449,7 @@
 .target-plot polyline {
   fill: none;
   stroke: var(--moon);
-  stroke-width: 3;
+  stroke-width: 2.5;
   stroke-linejoin: round;
 }
 
@@ -622,9 +470,9 @@
 
 .target-dot {
   position: absolute;
-  width: 18px;
-  height: 18px;
-  margin: -9px;
+  width: 16px;
+  height: 16px;
+  margin: -8px;
   border: 3px solid var(--deep);
   border-radius: 50%;
   background: var(--loss);
@@ -656,79 +504,132 @@
   cursor: grab;
 }
 
-.target-result {
-  padding: 18px 22px;
-  border-radius: var(--radius);
-  background: var(--raised);
-}
+/* ---------------------------------------------------------- Real trades */
 
-.target-result strong {
-  display: block;
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-}
-
-/* ----------------------------------------------------------------- Crew */
-
-.crew ul {
+/* One sheet with six cells. The gaps show the line color behind them. */
+.winners {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 32px;
-  margin-top: 48px;
-}
-
-.crew .face {
-  width: 72px;
-  height: 72px;
-}
-
-.crew h3 {
-  margin: 20px 0 8px;
-  font-size: 1.1875rem;
-}
-
-.crew p {
-  color: var(--mist);
-}
-
-/* ---------------------------------------------------------------- Modes */
-
-.mode-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 40px;
-}
-
-.mode-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: clamp(24px, 3vw, 36px);
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
   border: 1px solid var(--line);
   border-radius: var(--radius-large);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.winners li {
+  padding: 22px 24px;
   background: var(--deep);
 }
 
-.mode-card h3 {
-  font-size: 1.5rem;
-  letter-spacing: -0.02em;
+.winners li > p:first-child {
+  padding-right: 90px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.mode-card > p {
-  font-size: 1.125rem;
+.winners strong {
+  font-size: clamp(2.25rem, 4vw, 3rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
 }
 
-.mode-card ul {
-  flex: 1;
-  margin-bottom: 12px;
+.winners .proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.winners .proof a:hover {
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------- Security */
+
+.safety {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 40px 64px;
+}
+
+.safety h2 + p {
+  max-width: 34em;
+  margin-top: 20px;
   color: var(--mist);
 }
 
-.mode-card li {
-  padding-block: 5px;
+.safety li {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 6px 32px;
+  padding-block: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.safety li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.safety h3 {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.safety li p {
+  color: var(--mist);
+}
+
+/* ---------------------------------------------------- Practice and live */
+
+.mode-halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.mode-halves article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(48px, 6vw, 88px) clamp(20px, 4vw, 56px);
+  background: var(--raised);
+}
+
+.mode-halves .practice {
+  padding-left: var(--gutter);
+  background: var(--moon);
+  color: var(--night);
+}
+
+.mode-halves .live {
+  padding-right: var(--gutter);
+}
+
+.landing .mode-halves h2 {
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+
+.mode-halves p {
+  margin-top: 16px;
+  font-size: 1.1875rem;
+}
+
+.mode-halves ul {
+  flex: 1;
+  margin: 16px 0 32px;
+}
+
+.mode-halves li {
+  padding-block: 4px;
+}
+
+.mode-halves .live :is(li, p) {
+  color: var(--mist);
 }
 
 /* ------------------------------------------------------------ Questions */
@@ -789,23 +690,18 @@
   height: auto;
 }
 
-/* -------------------------------------------------------------- Closing */
-
-.closing {
-  padding: 0 max(20px, calc((100vw - 1120px) / 2)) clamp(56px, 7vw, 96px);
-}
-
-.closing h2 {
-  max-width: 20em;
-  margin-bottom: 24px;
-}
+/* --------------------------------------------------------------- Footer */
 
 .site-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 16px 32px;
-  padding: 32px max(20px, calc((100vw - 1120px) / 2));
+  padding: 32px var(--gutter);
+}
+
+.legal + .site-footer,
+main + .site-footer {
   border-top: 1px solid var(--line);
 }
 
@@ -816,6 +712,8 @@
 
 .site-footer p {
   flex: 1 1 320px;
+  max-width: 46em;
+  margin-right: auto;
   color: var(--mist);
   font-size: 0.9375rem;
 }
@@ -823,21 +721,12 @@
 /* --------------------------------------------------------------- Motion */
 
 @media (prefers-reduced-motion: no-preference) {
-  .ridge-line {
-    stroke-dasharray: 1;
-    animation: draw 2.6s 0.2s var(--ease) backwards;
+  .mirror i {
+    animation: grow 0.7s var(--ease) backwards;
   }
 
-  .lake-labels {
-    animation: fade-in 0.8s 1.9s backwards;
-  }
-
-  .moon {
-    animation: moon-up 1.8s var(--ease) backwards;
-  }
-
-  .ripples {
-    animation: sway 5s ease-in-out infinite alternate;
+  .mirror span {
+    animation: fade-in 0.5s 1s backwards;
   }
 
   .demo-feed li {
@@ -845,31 +734,19 @@
   }
 }
 
-@keyframes draw {
+@keyframes grow {
   from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes moon-up {
-  from {
-    transform: translateY(260px);
-  }
-}
-
-@keyframes sway {
-  from {
-    transform: translateX(-14px);
-  }
-  to {
-    transform: translateX(14px);
+    transform: scaleY(0);
   }
 }
 
 /* ---------------------------------------------------------------- Phone */
+
+@media (max-width: 1000px) {
+  .winners {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 
 @media (max-width: 860px) {
   .site-bar {
@@ -880,75 +757,109 @@
     display: none;
   }
 
-  /* Two short lines, so it stays clear of the "they sell" label. */
-  .landing .hero-note {
-    max-width: 10.5em;
+  /* The bars take the full width, between the two lines of the title. */
+  .hero {
+    --middle: 300px;
+    --title: clamp(2.5rem, 12.4vw, 4.5rem);
+    --below: 132px;
+
+    height: auto;
+    min-height: 0;
+    max-height: none;
   }
 
-  /* It would be cut in half at the edge. */
-  .moon {
-    display: none;
+  .mirror > div {
+    left: 0;
   }
 
-  .lake-labels {
-    font-size: 25px;
+  .theirs .mirror-bars {
+    height: 176px;
   }
 
-  .story-stage {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: center;
-    gap: 28px;
+  .yours .mirror-bars {
+    height: var(--below);
   }
 
-  .story-steps {
-    min-height: 210px;
-    align-items: end;
+  .mirror span {
+    font-size: 0.9375rem;
   }
 
-  .story-steps p {
-    margin-top: 10px;
-    font-size: 1.0625rem;
+  /* There is no room left of the bar, so it starts at the edge. */
+  .mirror .mirror-buy {
+    left: 20px;
+    transform: none;
   }
 
-  .story-side p {
-    min-height: 68px;
-    padding: 12px 16px;
+  .hero-text {
+    position: relative;
+    top: 0;
+    left: 0;
+    width: auto;
+    padding: 24px 20px 40px;
   }
 
-  .story-side > svg:not(.face) {
-    height: 15vh;
+  .hero h1 {
+    margin: 0;
+    font-size: var(--title);
   }
 
+  .hero h1 span + span {
+    margin-top: calc(
+      var(--middle) - 24px - 1.14em + var(--below) + 24px
+    );
+  }
+
+  .band-head,
   .demo-window,
   .rules-band,
-  .agree-band,
-  .target-band,
-  .mode-cards,
+  .pair,
+  .safety,
+  .mode-halves,
   .questions {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .band-head {
+    margin-bottom: 28px;
+  }
+
+  .demo-window {
+    height: auto;
+  }
+
+  .demo-value .chart {
+    flex: none;
+    height: 260px;
+  }
+
+  .questions {
+    gap: 16px;
+  }
+
   .demo-feed {
-    min-height: 330px;
+    height: 330px;
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 
+  .mode-halves article {
+    padding-inline: var(--gutter);
+  }
+}
+
+@media (max-width: 360px) {
+  .mirror span {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 680px) {
   .winners {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .winners li {
-    padding: 18px;
-  }
-
-  .winners .proof {
-    flex-wrap: wrap;
-    gap: 0 12px;
-  }
-
-  .agree,
-  .target-demo {
-    padding: 18px;
+  .safety li {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .target-demo label {
@@ -956,34 +867,26 @@
     gap: 2px;
   }
 
-  .target-band > :last-child {
-    order: -1;
+  .agree,
+  .target-demo {
+    padding: 18px;
   }
 
-  .agree-crew {
-    gap: 4px;
+  .agree-result,
+  .target-result {
+    margin: 0 -18px -18px;
+    padding: 16px 18px;
   }
 
   .agree-crew .face {
     width: 42px;
     height: 42px;
   }
-
-  .crew ul {
-    grid-template-columns: 1fr 1fr;
-    gap: 32px 20px;
-  }
-
-  .crew .face {
-    width: 84px;
-    height: 84px;
-  }
 }
 
 /* ------------------------------------------------------------- Compared */
 
 .compare-table {
-  margin-block: 40px 16px;
   overflow-x: auto;
 }
 

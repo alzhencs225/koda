@@ -10,7 +10,6 @@ import './styles/motion.css'
 import CrashScreen from './components/CrashScreen'
 import LockScreen from './components/LockScreen'
 import { openVault } from './state/vault'
-import { trackPointer } from './utils/motion'
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -41,7 +40,6 @@ async function start() {
     )
     return
   }
-  trackPointer()
   if ((await openVault()) === 'open') await showApp()
   else show(<LockScreen onOpen={showApp} />)
 }

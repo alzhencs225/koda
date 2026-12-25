@@ -21,15 +21,8 @@ const PROMISES = [
 function SafetyPromise() {
   return (
     <section id="safety" className="band safety">
+      <div>
       <h2>our promise: your wallet stays yours</h2>
-      <ul>
-        {PROMISES.map(({ title, text }) => (
-          <li key={title}>
-            <h3>{title}</h3>
-            <p>{text}</p>
-          </li>
-        ))}
-      </ul>
       <p className="safety-limits">
         what nobody can promise: solana itself is public, so anyone can look up a
         wallet address and its trades. and no app can protect you if someone gets
@@ -42,6 +35,15 @@ function SafetyPromise() {
           read the security notes
         </a>
       </p>
+      </div>
+      <ul>
+        {PROMISES.map(({ title, text }) => (
+          <li key={title}>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

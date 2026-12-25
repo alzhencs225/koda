@@ -33,6 +33,10 @@ function ValueChart({ points, start }: ValueChartProps) {
     setHovered(Math.min(points.length - 1, Math.max(0, index)))
   }
 
+  // The label goes on the side of the dashed line where the value was not.
+  const early = values.slice(0, Math.ceil(values.length / 4))
+  const fell = early.reduce((sum, value) => sum + value - start, 0) < 0
+
   const last = points.length - 1
   // The history can shrink after a reset, so check the index still exists.
   const picked = hovered !== null && hovered <= last ? hovered : null
@@ -55,7 +59,10 @@ function ValueChart({ points, start }: ValueChartProps) {
         <line x1="0" x2="100" y1={y(start)} y2={y(start)} />
         <polyline points={line} />
       </svg>
-      <span className="chart-start" style={{ top: `${y(start)}%` }}>
+      <span
+        className={fell ? 'chart-start above' : 'chart-start'}
+        style={{ top: `${y(start)}%` }}
+      >
         started at {formatUsd(start)}
       </span>
       {picked !== null && (

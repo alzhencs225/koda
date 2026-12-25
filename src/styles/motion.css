@@ -1,13 +1,4 @@
-/* The profit charts, and extra motion on the website. Everything that moves is
-   inside the "no-preference" part, so people who ask for less motion get a
-   still page. */
-
-/* Cards slide in from the side. Without this, phones would widen the page. */
-.landing {
-  overflow-x: clip;
-}
-
-/* -------------------------------------------------------- Profit charts */
+/* The profit charts. */
 
 .winners li {
   position: relative;
@@ -19,7 +10,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 14px;
-  min-height: 5rem;
+  min-height: 3.6rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -31,8 +22,8 @@
 
 .win-plot {
   position: relative;
-  height: 190px;
-  margin: 4px -24px 18px;
+  height: 150px;
+  margin: 0 -24px 16px;
 }
 
 .win-plot svg {
@@ -75,158 +66,11 @@
 
 .win-again {
   position: absolute;
-  top: 18px;
-  right: 18px;
+  top: 14px;
+  right: 14px;
   min-height: 34px;
-  padding: 4px 14px;
-  font-size: 0.875rem;
-}
-
-.winners-note {
-  max-width: 46em;
-  margin-top: 22px;
+  padding: 4px 10px;
+  border-color: transparent;
   color: var(--mist);
-  font-size: 0.9375rem;
-}
-
-@media (max-width: 1000px) {
-  .winners {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (max-width: 680px) {
-  .winners {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .win-plot {
-    margin-inline: -18px;
-  }
-}
-
-/* ----------------------------------------------------------------- Hero */
-
-.stars circle {
-  fill: var(--ink);
-  opacity: 0.35;
-}
-
-/* On wide screens the moon stands higher than the picture. */
-.lake {
-  overflow: visible;
-}
-
-@media (min-width: 2100px) {
-  .hero {
-    max-height: 1300px;
-  }
-
-  .lake {
-    top: 42%;
-  }
-}
-
-/* A light that runs along the ridge. Hidden unless it can move. */
-.runner {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .stars circle {
-    animation: twinkle 3.4s ease-in-out infinite alternate;
-  }
-
-  .stars circle:nth-child(3n) {
-    animation-duration: 5s;
-    animation-delay: -2s;
-  }
-
-  .stars circle:nth-child(3n + 1) {
-    animation-duration: 4.2s;
-    animation-delay: -3s;
-  }
-
-  /* The moon and the hills lean away from the pointer, near ones more. */
-  .moon,
-  .stars,
-  .far-ridge {
-    transition: translate 0.9s var(--ease);
-  }
-
-  .moon {
-    translate: calc(var(--mx, 0) * -26px) calc(var(--my, 0) * -16px);
-  }
-
-  .stars {
-    translate: calc(var(--mx, 0) * -10px) calc(var(--my, 0) * -6px);
-  }
-
-  .far-ridge {
-    translate: calc(var(--mx, 0) * 14px) 0;
-  }
-
-  @supports (offset-path: path('M0 0L1 1')) {
-    .runner {
-      animation: run-along 7s 2.8s linear infinite;
-    }
-
-    .runner.late {
-      animation-delay: 3.3s;
-    }
-  }
-
-  /* Browsers without scroll timelines simply show everything. */
-  @supports (animation-timeline: view()) {
-    /* The scene sinks slower than the page, so it feels far away. */
-    .hero .lake {
-      animation: sink linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 100vh;
-    }
-
-    .hero-text {
-      animation: drift linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 90vh;
-    }
-  }
-}
-
-@keyframes twinkle {
-  from {
-    opacity: 0.08;
-  }
-  to {
-    opacity: 0.75;
-  }
-}
-
-@keyframes run-along {
-  0% {
-    offset-distance: 0%;
-    opacity: 0;
-  }
-  8%,
-  60% {
-    opacity: 1;
-  }
-  70%,
-  100% {
-    offset-distance: 100%;
-    opacity: 0;
-  }
-}
-
-@keyframes sink {
-  to {
-    transform: translateY(16%) scale(1.06);
-  }
-}
-
-@keyframes drift {
-  to {
-    opacity: 0;
-    transform: translateY(-70px);
-  }
+  font-size: 0.875rem;
 }

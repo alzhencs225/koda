@@ -119,7 +119,7 @@ function MarketTab({ mode, account, linked }: MarketTabProps) {
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <button type="submit" className="primary" disabled={searching}>
+          <button type="submit" disabled={searching}>
             {searching ? 'searching' : 'search'}
           </button>
         </form>

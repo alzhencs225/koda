@@ -4,6 +4,19 @@ Everything here is on the branch `review/hardening-dec25`. Nothing was pushed. T
 
 See all of it with `git diff main...review/hardening-dec25`, or one step at a time with `git log -p main..review/hardening-dec25`.
 
+## Afterwards: a new look
+
+The list further down was made first. Later that day the design changed again, so points 59, 61, 67 and 69 describe a page that is gone.
+
+- One idea carries the design: above a line is their trade, below it is yours, with black and yellow swapped. The top of the website, the logo, the tab icon, the share picture and the picture of a trade all use it.
+- The night scene with the moon, the long scroll story and the row of demo characters are gone. The characters are still in the "wait until more of them agree" part and in the demo.
+- Practice and live are the last thing on the page, as two halves.
+- Yellow is kept for the main button, for what is yours and for switches. Filters and presets you picked have a light border instead.
+- In the scanner the whole row opens a coin, so the column of "open" buttons is gone. It works from a keyboard too.
+- Copying a wallet and finding traders stand side by side on the first screen of the app.
+
+The tests, accessibility, scrolling, security policy, broken data, wrong passwords, wrong connections, offline and notes were checked again on this version, and autopilot copied five real wallets with pretend money. The pretend wallet, the trader finder and the bot were not tried again.
+
 ## Results
 
 | Check | Result |

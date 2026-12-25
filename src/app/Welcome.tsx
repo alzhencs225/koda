@@ -23,10 +23,13 @@ function Welcome({ mode, account }: { mode: Mode; account: Account }) {
         <h1>{TEXT[mode].title}</h1>
         <p>{TEXT[mode].body}</p>
       </div>
-      <section>
-        <TraderPicker mode={mode} follows={[]} startsAutopilot />
-      </section>
-      <TraderFinder mode={mode} follows={[]} startsAutopilot />
+      <div className="split ways">
+        <section>
+          <h2>copy a wallet</h2>
+          <TraderPicker mode={mode} follows={[]} startsAutopilot />
+        </section>
+        <TraderFinder mode={mode} follows={[]} startsAutopilot />
+      </div>
       <LiveScan mode={mode} account={account} />
       {mode === 'practice' && vaultMode() === 'device' && (
         <p className="fine">

@@ -1,5 +1,7 @@
 # koda.gg
 
+![They trade. koda mirrors it. Yellow bars on black above a line, and the same bars in black on yellow below it](public/preview.jpg)
+
 **they trade. koda mirrors it.**
 
 koda.gg is social trading on autopilot for Solana. You pick traders, set an
@@ -7,7 +9,7 @@ amount and a few rules, and koda buys when they buy and sells when they sell.
 Every copy and every skip comes with a plain reason. It runs entirely in your
 browser, with no sign-up.
 
-![The koda.gg autopilot screen with a value chart, open trades and activity](docs/screenshot.jpg)
+![The first screen of the app: copy a wallet, find traders, and a list of coins on Solana right now](docs/screenshot.jpg)
 
 ## Two modes
 

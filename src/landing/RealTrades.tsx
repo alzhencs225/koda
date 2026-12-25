@@ -37,12 +37,14 @@ const winners: Trade[] = data.winners
 function RealTrades() {
   return (
     <section id="trades" className="band trades-band">
+      <div className="band-head">
       <h2>six real trades, replayed</h2>
       <p className="lead">
         real wallets, real prices, and a link to each transaction. koda picked
         these because they went up a lot. most trades do not, and old results do
         not predict new ones.
       </p>
+      </div>
       <ul className="winners">
         {winners.map((trade, index) => (
           <li key={trade.sell}>
@@ -80,7 +82,7 @@ function RealTrades() {
           </li>
         ))}
       </ul>
-      <p className="winners-note">
+      <p className="fine under">
         each line is the real price of the coin while the wallet held it, from
         geckoterminal. the number is what the wallet made. it can differ from the
         line, because most of them bought and sold in several parts.

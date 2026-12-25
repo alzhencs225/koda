@@ -113,20 +113,15 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
                 <th scope="col">traded today</th>
                 <th scope="col">liquidity</th>
                 <th scope="col">buys / sells</th>
-                <th scope="col">
-                  <span className="hidden-text">open</span>
-                </th>
               </tr>
             </thead>
             <tbody>
               {(showAll ? coins : coins.slice(0, SHORT_LIST)).map((coin) => (
-                <tr key={coin.id}>
+                // The whole row opens the coin. A press on the name, also from
+                // a keyboard, reaches the row by itself.
+                <tr key={coin.id} onClick={() => setPicked(coin)}>
                   <th scope="row">
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => setPicked(coin)}
-                    >
+                    <button type="button" className="link">
                       {coin.quote.symbol}
                     </button>
                     <span>
@@ -147,16 +142,6 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
                   <td>
                     <span className="gain">{coin.buys1h}</span> /{' '}
                     <span className="loss">{coin.sells1h}</span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="small-button"
-                      aria-label={`open ${coin.quote.symbol}`}
-                      onClick={() => setPicked(coin)}
-                    >
-                      open
-                    </button>
                   </td>
                 </tr>
               ))}

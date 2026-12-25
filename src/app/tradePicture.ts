@@ -8,6 +8,7 @@ import {
   formatSpan,
   formatUsd,
 } from '../utils/format'
+import { MARK, MARK_CUT } from '../utils/mark'
 
 // Draws a trade as a picture to share. It always says that the money was
 // pretend, so nobody takes it for a real win. It is made on your own computer
@@ -17,13 +18,11 @@ const WIDTH = 1200
 const HEIGHT = 675
 const EDGE = 72
 
-function drawPeaks(ctx: CanvasRenderingContext2D, moon: string, mist: string) {
+function drawMark(ctx: CanvasRenderingContext2D, moon: string, night: string) {
   ctx.fillStyle = moon
-  ctx.fill(new Path2D('M2 13 10 3l5 6 3-3 8 7z'))
-  ctx.globalAlpha = 0.55
-  ctx.fillStyle = mist
-  ctx.fill(new Path2D('M2 15h24l-8 7-3-3-5 6z'))
-  ctx.globalAlpha = 1
+  ctx.fill(new Path2D(MARK))
+  ctx.fillStyle = night
+  ctx.fill(new Path2D(MARK_CUT))
 }
 
 export async function saveTradePicture(position: Position, account?: Account) {
@@ -69,21 +68,23 @@ export async function saveTradePicture(position: Position, account?: Account) {
   ctx.fillStyle = color('night')
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
-  // The peaks of the logo, large and faint behind everything.
+  // The logo, large and faint behind everything.
   ctx.save()
   ctx.globalAlpha = 0.07
-  ctx.translate(560, 40)
-  ctx.scale(24, 24)
+  ctx.translate(600, 51)
+  ctx.scale(26, 26)
   ctx.fillStyle = color('moon')
-  ctx.fill(new Path2D('M2 13 10 3l5 6 3-3 8 7z'))
-  ctx.fillStyle = mist
-  ctx.fill(new Path2D('M2 15h24l-8 7-3-3-5 6z'))
+  ctx.fill(new Path2D(MARK))
+  // The cut must hide the yellow, so it is not faint.
+  ctx.globalAlpha = 1
+  ctx.fillStyle = color('night')
+  ctx.fill(new Path2D(MARK_CUT))
   ctx.restore()
 
   ctx.save()
   ctx.translate(EDGE, 56)
-  ctx.scale(1.9, 1.9)
-  drawPeaks(ctx, color('moon'), mist)
+  ctx.scale(2.1, 2.1)
+  drawMark(ctx, color('moon'), color('night'))
   ctx.restore()
   write('koda.gg', EDGE + 68, 95, 36, ink, 700)
 

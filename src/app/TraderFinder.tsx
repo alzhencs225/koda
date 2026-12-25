@@ -96,7 +96,7 @@ function TraderFinder({
         <h2>find traders</h2>
         <button
           type="button"
-          className={found ? 'small-button' : 'primary'}
+          className="small-button"
           disabled={busy}
           onClick={() => {
             setFailed(false)
