@@ -1,0 +1,296 @@
+import type { CoinQuote } from './services'
+import { getJson } from './services'
+
+// Finds coins that are moving on Solana right now, with charts and buyers.
+// All of it is public data from GeckoTerminal.
+
+const API = 'https://api.geckoterminal.com/api/v2/networks/solana'
+/** The free service allows few requests, so answers are reused for a while. */
+const FRESH_MS = 45_000
+const STALE_MS = 5 * 60_000
+
+/** Coins with less than this are too easy to push up. */
+const GAINER_MIN_LIQUIDITY_USD = 10_000
+const GAINER_MIN_VOLUME_USD = 50_000
+const GAINER_PAGES = [1, 2, 3]
+
+export const SCANS = [
+  { id: 'gainers', label: 'top gainers', path: 'trending_pools?duration=24h' },
+  { id: 'hot', label: 'hot now', path: 'trending_pools?duration=1h' },
+  { id: 'day', label: 'big today', path: 'trending_pools?duration=24h' },
+  { id: 'new', label: 'just launched', path: 'new_pools?page=1' },
+] as const
+
+export type ScanId = (typeof SCANS)[number]['id']
+
+export interface ScannedCoin {
+  /** The coin's mint address. */
+  id: string
+  /** The market the numbers come from. */
+  pool: string
+  name: string
+  quote: CoinQuote
+  /** Percent. Null when the coin is too young to know. */
+  change1h: number | null
+  change24h: number | null
+  volume24hUsd: number
+  buys1h: number
+  sells1h: number
+  launchedAt: string | null
+}
+
+/** One bar of a price chart. */
+export interface Candle {
+  /** Seconds since 1970. */
+  at: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volumeUsd: number
+}
+
+export interface Buyer {
+  wallet: string
+  spentUsd: number
+  buys: number
+  at: string
+}
+
+type Text = string | null | undefined
+
+interface PoolAnswer {
+  attributes: {
+    address: string
+    base_token_price_usd?: Text
+    market_cap_usd?: Text
+    fdv_usd?: Text
+    reserve_in_usd?: Text
+    pool_created_at?: Text
+    price_change_percentage?: Record<string, Text>
+    volume_usd?: Record<string, Text>
+    transactions?: Record<string, { buys?: number; sells?: number }>
+  }
+  relationships?: { base_token?: { data?: { id?: string } } }
+}
+
+interface TokenAnswer {
+  id: string
+  attributes: { address: string; name?: string; symbol?: string }
+}
+
+interface TradeAnswer {
+  attributes: {
+    kind?: string
+    tx_from_address?: string
+    volume_in_usd?: string
+    block_timestamp?: string
+  }
+}
+
+/** Reads a number that arrives as text. Null when it is missing or odd. */
+function toNumber(value: Text): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+interface Saved {
+  at: number
+  answer: unknown
+}
+
+const KEY = 'koda_scan_'
+const waiting = new Map<string, Promise<unknown>>()
+
+/** Answers survive a reload, so refreshing the page costs no requests. */
+function recall(path: string): Saved | null {
+  try {
+    const saved = JSON.parse(
+      sessionStorage.getItem(KEY + path) ?? 'null',
+    ) as Saved | null
+    return saved && Date.now() - saved.at < STALE_MS ? saved : null
+  } catch {
+    // Storage is blocked, or this is the bot, which has none.
+    return null
+  }
+}
+
+function remember(path: string, answer: unknown) {
+  try {
+    // Old charts pile up otherwise.
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(KEY) && !recall(key.slice(KEY.length))) {
+        sessionStorage.removeItem(key)
+      }
+    }
+    sessionStorage.setItem(
+      KEY + path,
+      JSON.stringify({ at: Date.now(), answer }),
+    )
+  } catch {
+    // Full or blocked. The next question is simply asked again.
+  }
+}
+
+async function ask<T>(path: string): Promise<T> {
+  const saved = recall(path)
+  if (saved && Date.now() - saved.at < FRESH_MS) return saved.answer as T
+
+  // Two parts of a page that ask the same thing share one request.
+  let request = waiting.get(path)
+  if (!request) {
+    request = getJson(`${API}/${path}`).finally(() => waiting.delete(path))
+    waiting.set(path, request)
+  }
+  try {
+    const answer = await request
+    remember(path, answer)
+    return answer as T
+  } catch (error) {
+    // Slightly old is better than nothing while the service is busy.
+    if (saved) return saved.answer as T
+    throw error
+  }
+}
+
+/** Turns an answer into coins. A coin with several markets is listed once. */
+export function readScan(answer: {
+  data?: PoolAnswer[]
+  included?: TokenAnswer[]
+}): ScannedCoin[] {
+  const tokens = new Map(answer.included?.map((token) => [token.id, token]))
+  const coins = new Map<string, ScannedCoin>()
+  for (const { attributes, relationships } of answer.data ?? []) {
+    const token = tokens.get(relationships?.base_token?.data?.id ?? '')
+    const priceUsd = toNumber(attributes.base_token_price_usd)
+    if (!token || priceUsd === null || priceUsd <= 0) continue
+    const id = token.attributes.address
+    if (coins.has(id)) continue
+
+    const change = attributes.price_change_percentage ?? {}
+    const lastHour = attributes.transactions?.h1
+    coins.set(id, {
+      id,
+      pool: attributes.address,
+      name: token.attributes.name?.slice(0, 40).toLowerCase() ?? '',
+      quote: {
+        symbol: token.attributes.symbol?.slice(0, 16).toLowerCase() || 'unnamed',
+        priceUsd,
+        liquidityUsd: toNumber(attributes.reserve_in_usd),
+        marketCapUsd:
+          toNumber(attributes.market_cap_usd) ?? toNumber(attributes.fdv_usd),
+      },
+      change1h: toNumber(change.h1),
+      change24h: toNumber(change.h24),
+      volume24hUsd: toNumber(attributes.volume_usd?.h24) ?? 0,
+      buys1h: lastHour?.buys ?? 0,
+      sells1h: lastHour?.sells ?? 0,
+      launchedAt: attributes.pool_created_at ?? null,
+    })
+  }
+  return [...coins.values()]
+}
+
+/** The biggest risers of the day that people can really buy and sell. */
+export function pickGainers(coins: ScannedCoin[]): ScannedCoin[] {
+  const seen = new Set<string>()
+  return coins
+    .filter((coin) => {
+      if (seen.has(coin.id)) return false
+      seen.add(coin.id)
+      return (
+        (coin.change24h ?? 0) > 0 &&
+        (coin.quote.liquidityUsd ?? 0) >= GAINER_MIN_LIQUIDITY_USD &&
+        coin.volume24hUsd >= GAINER_MIN_VOLUME_USD &&
+        // Only buys and no sells often means that nobody is able to sell.
+        coin.sells1h > 0
+      )
+    })
+    .sort((a, b) => (b.change24h ?? 0) - (a.change24h ?? 0))
+}
+
+export async function scanCoins(id: ScanId): Promise<ScannedCoin[]> {
+  if (id === 'gainers') {
+    const pages = await Promise.allSettled(
+      GAINER_PAGES.map((page) =>
+        ask<Parameters<typeof readScan>[0]>(
+          `trending_pools?duration=24h&page=${page}&include=base_token`,
+        ),
+      ),
+    )
+    const found = pages.flatMap((page) =>
+      page.status === 'fulfilled' ? readScan(page.value) : [],
+    )
+    // One busy page is fine. Nothing at all is a failure.
+    if (found.length === 0) throw new Error('the scanner is busy')
+    return pickGainers(found)
+  }
+  const { path } = SCANS.find((scan) => scan.id === id)!
+  return readScan(await ask(`${path}&include=base_token`))
+}
+
+export const RANGES = [
+  { id: '1h', label: '1h', path: 'minute?aggregate=1&limit=60' },
+  { id: '6h', label: '6h', path: 'minute?aggregate=5&limit=72' },
+  { id: '1d', label: '1d', path: 'minute?aggregate=15&limit=96' },
+  { id: '1w', label: '1w', path: 'hour?aggregate=4&limit=42' },
+] as const
+
+export type RangeId = (typeof RANGES)[number]['id']
+
+/** Oldest first. */
+export function readCandles(answer: {
+  data?: { attributes?: { ohlcv_list?: number[][] } }
+}): Candle[] {
+  return (answer.data?.attributes?.ohlcv_list ?? [])
+    .filter((bar) => bar.length >= 6 && bar.every(Number.isFinite))
+    .map(([at, open, high, low, close, volumeUsd]) => ({
+      at,
+      open,
+      high,
+      low,
+      close,
+      volumeUsd,
+    }))
+    .sort((a, b) => a.at - b.at)
+}
+
+export async function fetchCandles(
+  pool: string,
+  range: RangeId,
+): Promise<Candle[]> {
+  const { path } = RANGES.find((item) => item.id === range)!
+  return readCandles(await ask(`pools/${pool}/ohlcv/${path}&token=base`))
+}
+
+/** The market with the most activity for a coin, or null without one. */
+export async function findPool(mint: string): Promise<string | null> {
+  const answer = await ask<{ data?: PoolAnswer[] }>(
+    `tokens/${mint}/pools?page=1`,
+  )
+  return answer.data?.[0]?.attributes.address ?? null
+}
+
+/** Who bought lately, biggest spender first. */
+export function readBuyers(answer: { data?: TradeAnswer[] }): Buyer[] {
+  const buyers = new Map<string, Buyer>()
+  for (const { attributes } of answer.data ?? []) {
+    const wallet = attributes.tx_from_address
+    const spent = toNumber(attributes.volume_in_usd)
+    if (attributes.kind !== 'buy' || !wallet || spent === null) continue
+    const known = buyers.get(wallet)
+    const at = attributes.block_timestamp ?? ''
+    buyers.set(wallet, {
+      wallet,
+      spentUsd: (known?.spentUsd ?? 0) + spent,
+      buys: (known?.buys ?? 0) + 1,
+      at: known && known.at > at ? known.at : at,
+    })
+  }
+  return [...buyers.values()].sort((a, b) => b.spentUsd - a.spentUsd)
+}
+
+export async function fetchBuyers(pool: string): Promise<Buyer[]> {
+  return readBuyers(await ask(`pools/${pool}/trades`))
+}

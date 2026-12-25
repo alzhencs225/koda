@@ -1,0 +1,136 @@
+import type { Account, Position } from '../types/koda'
+import { YOU } from './account'
+
+// Decides which real trade comes next. The paper account makes the choices,
+// and real trades follow it inside your limits.
+
+export type RealStatus =
+  /** Waiting for you to answer in your wallet. */
+  | 'asking'
+  /** Approved and on its way. */
+  | 'sent'
+  | 'done'
+  | 'failed'
+  | 'declined'
+  /** It may have gone through. koda never repeats these on its own. */
+  | 'unsure'
+
+export interface RealTrade {
+  id: string
+  at: string
+  side: 'buy' | 'sell'
+  wallet: string
+  mint: string
+  symbol: string
+  /** What a buy was planned to cost. 0 for a sale. */
+  usd: number
+  status: RealStatus
+  /** The paper trade that a buy follows. */
+  positionId?: string
+  /** For sales: the real buy that is being sold. */
+  buyId?: string
+  signature?: string
+  note?: string
+  /** From the finished transaction: coins moved, in the smallest unit. */
+  coins?: string
+  /** From the finished transaction: how your SOL changed, fees included. */
+  lamports?: number
+}
+
+export interface RealBook {
+  /** You read the warning and set your limits. */
+  agreed: boolean
+  maxTradeUsd: number
+  maxDayUsd: number
+  /** Newest first. */
+  trades: RealTrade[]
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+/** Later than this, the price has moved on. */
+const MAX_BUY_AGE_MS = 60_000
+const RETRY_SELL_MS = 30_000
+const MAX_SELL_TRIES = 3
+
+const spent = (status: RealStatus) =>
+  status !== 'failed' && status !== 'declined'
+const msBetween = (from: string, to: string) =>
+  new Date(to).getTime() - new Date(from).getTime()
+
+/** Dollars used for real buys in the last 24 hours. Unsure ones count. */
+export function spentToday(book: RealBook, now: string): number {
+  return book.trades
+    .filter(
+      (trade) =>
+        trade.side === 'buy' &&
+        spent(trade.status) &&
+        msBetween(trade.at, now) < DAY_MS,
+    )
+    .reduce((sum, trade) => sum + trade.usd, 0)
+}
+
+/** Why a real buy is not allowed, or null when it is. */
+export function checkRealBuy(
+  book: RealBook,
+  usd: number,
+  now: string,
+): string | null {
+  if (!book.agreed) return 'set up real money first'
+  if (!(usd > 0)) return 'the amount is not valid'
+  if (usd > book.maxTradeUsd) {
+    return `your limit is $${book.maxTradeUsd} per trade`
+  }
+  if (spentToday(book, now) + usd > book.maxDayUsd) {
+    return `it would pass your limit of $${book.maxDayUsd} a day`
+  }
+  return null
+}
+
+/** Real buys that were not sold yet. */
+export function realHoldings(book: RealBook): RealTrade[] {
+  const sold = new Set(
+    book.trades
+      .filter((trade) => trade.side === 'sell' && spent(trade.status))
+      .map((trade) => trade.buyId),
+  )
+  return book.trades.filter(
+    (trade) =>
+      trade.side === 'buy' && trade.status === 'done' && !sold.has(trade.id),
+  )
+}
+
+export type NextTrade =
+  | { side: 'buy'; position: Position; usd: number }
+  | { side: 'sell'; buy: RealTrade }
+
+/** Sales first. Buys only when they are fresh and inside your limits. */
+export function nextRealTrade(
+  account: Account,
+  book: RealBook,
+  wallet: string,
+  armedAt: string,
+  now: string,
+): NextTrade | null {
+  for (const buy of realHoldings(book)) {
+    if (buy.wallet !== wallet || !buy.positionId) continue
+    const paper = account.positions.find((item) => item.id === buy.positionId)
+    if (!paper?.closedAt) continue
+    const tries = book.trades.filter((trade) => trade.buyId === buy.id)
+    // You said no, so it is up to you now.
+    if (tries.some((trade) => trade.status === 'declined')) continue
+    if (tries.length >= MAX_SELL_TRIES) continue
+    if (tries[0] && msBetween(tries[0].at, now) < RETRY_SELL_MS) continue
+    return { side: 'sell', buy }
+  }
+
+  for (const position of account.positions) {
+    if (position.closedAt || position.followId === YOU) continue
+    if (msBetween(armedAt, position.openedAt) < 0) continue
+    if (msBetween(position.openedAt, now) > MAX_BUY_AGE_MS) continue
+    if (book.trades.some((trade) => trade.positionId === position.id)) continue
+    const usd = Math.min(position.sizeUsd, book.maxTradeUsd)
+    if (checkRealBuy(book, usd, now)) continue
+    return { side: 'buy', position, usd }
+  }
+  return null
+}

@@ -1,0 +1,19 @@
+# Help make koda better
+
+koda is free and open source, and everyone can join in.
+
+- **Found a bug or have an idea?** Open an
+  [issue](https://github.com/alzhencs225/koda/issues).
+- **Want to change code?** Fork the repo, make a branch, and open a pull request
+  that does one thing.
+
+Before you send it:
+
+```sh
+npm test
+npm run lint
+npm run build
+```
+
+A few rules never change: no fees, no accounts, no tracking, and koda never asks
+for a seed phrase or private key. Never put keys, tokens or webhooks in the code.

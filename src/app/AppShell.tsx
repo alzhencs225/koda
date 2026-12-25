@@ -7,11 +7,14 @@ import { formatSignedUsd } from '../utils/format'
 import type { Tab } from '../utils/useRoute'
 import AutopilotTab from './AutopilotTab'
 import MarketTab from './MarketTab'
+import RealDesk from './RealDesk'
 import RulesTab from './RulesTab'
 import SettingsTab from './SettingsTab'
 import Toast from './Toast'
 import TradersTab from './TradersTab'
+import { useTradeAlerts } from './useAlerts'
 import { useAutopilot } from './useAutopilot'
+import { useRealAutopilot } from './useRealAutopilot'
 import Welcome from './Welcome'
 
 const TABS: Tab[] = ['autopilot', 'market', 'traders', 'rules', 'settings']
@@ -23,6 +26,10 @@ function AppShell({ tab }: { tab: Tab }) {
   const account = state[mode]
   const [speed, setSpeed] = useState(1)
   const liveStatus = useAutopilot(mode, account.autopilot, speed)
+
+  const real = useRealAutopilot()
+
+  useTradeAlerts(state.live.activity[0])
 
   // Shows how you are doing in the browser tab while autopilot runs.
   const change = formatSignedUsd(totalValue(account) - STARTING_CASH_USD)
@@ -90,9 +97,16 @@ function AppShell({ tab }: { tab: Tab }) {
       )}
 
       <main className="app-main" key={mode}>
+        {tab === 'autopilot' && mode === 'live' && (
+          <RealDesk
+            real={real}
+            autopilot={account.autopilot}
+            checkedAt={liveStatus.checkedAt}
+          />
+        )}
         {tab === 'autopilot' &&
           (isNew ? (
-            <Welcome mode={mode} />
+            <Welcome mode={mode} account={account} />
           ) : (
             <AutopilotTab
               mode={mode}

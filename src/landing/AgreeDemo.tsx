@@ -2,7 +2,7 @@ import { useState } from 'react'
 import TraderFace from '../components/TraderFace'
 import { SAMPLE_TRADERS } from '../engine/sampleData'
 
-const NEEDED = [1, 2, 3, 4]
+const NEEDED = [1, 2, 3, 4, 5]
 
 /** Tap traders to make them buy, and see when koda joins in. */
 function AgreeDemo() {

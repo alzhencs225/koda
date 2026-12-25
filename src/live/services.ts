@@ -12,7 +12,10 @@ const SEARCH_URL = 'https://api.dexscreener.com/latest/dex/search'
 const MAX_COINS_PER_REQUEST = 30
 const TIMEOUT_MS = 12_000
 
-async function getJson(url: string, options?: RequestInit): Promise<unknown> {
+export async function getJson(
+  url: string,
+  options?: RequestInit,
+): Promise<unknown> {
   const response = await fetch(url, {
     ...options,
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -69,6 +72,66 @@ export function fetchTransaction(
       maxSupportedTransactionVersion: 1,
     },
   ])
+}
+
+export async function fetchLamports(
+  rpcUrl: string,
+  wallet: string,
+): Promise<number> {
+  const answer = await rpc<{ value: number }>(rpcUrl, 'getBalance', [
+    wallet,
+    { commitment: 'confirmed' },
+  ])
+  return answer.value
+}
+
+/** Null while Solana does not know the transaction. */
+export async function fetchStatus(
+  rpcUrl: string,
+  signature: string,
+): Promise<{ err: unknown; confirmationStatus?: string | null } | null> {
+  const answer = await rpc<{
+    value: ({ err: unknown; confirmationStatus?: string | null } | null)[]
+  }>(rpcUrl, 'getSignatureStatuses', [
+    [signature],
+    { searchTransactionHistory: true },
+  ])
+  return answer.value[0]
+}
+
+export interface MintFacts {
+  decimals: number
+  /** Someone can still create more coins. */
+  canMint: boolean
+  /** Someone can still stop wallets from selling. */
+  canFreeze: boolean
+}
+
+/** Null when the address is not a coin. */
+export async function fetchMint(
+  rpcUrl: string,
+  mint: string,
+): Promise<MintFacts | null> {
+  const { value } = await rpc<{
+    value: {
+      data?: {
+        parsed?: {
+          info?: {
+            decimals?: number
+            mintAuthority?: string | null
+            freezeAuthority?: string | null
+          }
+        }
+      }
+    } | null
+  }>(rpcUrl, 'getAccountInfo', [mint, { encoding: 'jsonParsed' }])
+  const info = value?.data?.parsed?.info
+  if (info?.decimals === undefined) return null
+  return {
+    decimals: info.decimals,
+    canMint: Boolean(info.mintAuthority),
+    canFreeze: Boolean(info.freezeAuthority),
+  }
 }
 
 export type CoinQuote = Omit<Coin, 'trail'>

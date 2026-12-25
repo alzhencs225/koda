@@ -8,6 +8,7 @@ import type { Follow, Mode } from '../types/koda'
 import { shortAddress } from '../utils/format'
 import { checkWalletAddress } from '../utils/validation'
 import CopyDialog from './CopyDialog'
+import { newFollow } from './newFollow'
 import WalletLook from './WalletLook'
 
 interface TraderPickerProps {
@@ -15,20 +16,6 @@ interface TraderPickerProps {
   follows: Follow[]
   /** Turn autopilot on as soon as the first trader is saved. */
   startsAutopilot?: boolean
-}
-
-function newFollow(id: string, name: string): Follow {
-  return {
-    id,
-    name,
-    active: true,
-    sizeMode: 'fixed',
-    sizeUsd: 50,
-    sizePct: 5,
-    exitMode: 'mirror',
-    takeProfitPct: 0,
-    stopLossPct: 50,
-  }
 }
 
 /** Practice offers the sample traders. Live takes a real wallet address. */

@@ -86,8 +86,8 @@ function AutopilotTab({
         <div className="cockpit-top">
           <div>
             <p>
-              total value,{' '}
-              {mode === 'live' ? 'live with pretend cash' : 'practice cash'}
+              total value
+              {mode === 'live' && <span className="paper-tag">paper money</span>}
             </p>
             <h1>{formatUsd(shownValue)}</h1>
             <p>

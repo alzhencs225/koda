@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bot": "node scripts/bot.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
@@ -29,5 +30,5 @@
     "vitest": "^5.1.2"
   },
   "license": "MIT",
-  "description": "Social trading on autopilot for Solana. Follow real wallets live or practice with pretend cash. Runs in your browser."
+  "description": "Social trading on autopilot for Solana. Free and open source. Practice first, then follow real wallets. Runs in your browser."
 }

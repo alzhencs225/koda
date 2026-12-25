@@ -91,7 +91,7 @@ function LiveDemo() {
   return (
     <div ref={ref} className="demo-window">
       <div className="demo-value">
-        <p>practice cash</p>
+        <p>total value</p>
         <strong>{formatUsd(value)}</strong>
         <ValueChart points={account.history} start={STARTING_CASH_USD} />
       </div>

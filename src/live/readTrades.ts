@@ -15,7 +15,11 @@ const MIN_PAYMENT_USD = 1
 interface TokenBalance {
   mint: string
   owner?: string
-  uiTokenAmount: { uiAmountString?: string }
+  uiTokenAmount: {
+    uiAmountString?: string
+    /** The amount in the coin's smallest unit. */
+    amount?: string
+  }
 }
 
 /** The parts of a getTransaction answer that are used here. */

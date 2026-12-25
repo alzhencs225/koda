@@ -9,6 +9,7 @@ import LakeScene from './LakeScene'
 import LiveDemo from './LiveDemo'
 import RealTrades from './RealTrades'
 import RulesDemo from './RulesDemo'
+import TargetDemo from './TargetDemo'
 import TradeStory from './TradeStory'
 
 const PROMISE =
@@ -33,7 +34,7 @@ const MODES: {
     facts: [
       'any wallet address you paste',
       'real trades and real prices',
-      'a pretend $1,000, so nothing you own is at risk',
+      'paper money first, and real trades only if you switch them on',
     ],
   },
 ]
@@ -52,7 +53,12 @@ const QUESTIONS = [
   {
     question: 'does koda trade with my real money?',
     answer:
-      'no. live mode follows real wallets at real prices, but your balance is pretend. each open trade has a link to jupiter, where you can make the same trade yourself and approve it in your own wallet.',
+      'only if you ask it to. live mode starts with paper money. if you connect your own wallet and set limits, koda can prepare real trades that follow it. your wallet opens each time, and nothing happens until you approve it there.',
+  },
+  {
+    question: 'what does koda cost?',
+    answer:
+      'nothing. there are no fees, no paid plan and no sign-up, and all of the code is open source under the mit license. you only pay what solana and the exchanges charge for real trades.',
   },
   {
     question: 'can i copy people from fomo and pump.fun?',
@@ -82,7 +88,7 @@ const QUESTIONS = [
   {
     question: 'will copying a good trader make me money?',
     answer:
-      'nobody can promise that. you always buy and sell a little after them, usually at a worse price, and any trader can have a bad run. most small coins lose value.',
+      'it can. when they win, you win a little less, because a copy lands a moment later. when they lose, so do you, so pick traders you believe in and let your rules and your stop loss do their job.',
   },
 ]
 
@@ -148,7 +154,7 @@ function LandingPage() {
           <h2 className="rise">watch it work, right here.</h2>
           <p className="lead rise">
             the same autopilot as in the app, copying five made-up traders in a
-            made-up market.
+            made-up market. this is one of its good runs.
           </p>
           <LiveDemo />
         </section>
@@ -158,6 +164,8 @@ function LandingPage() {
         </section>
 
         <AgreeDemo />
+
+        <TargetDemo />
 
         <section className="band crew">
           <h2 className="rise">meet the practice crew.</h2>
@@ -225,7 +233,7 @@ function LandingPage() {
       <footer className="site-footer">
         <Wordmark href="#/" />
         <p>
-          not financial advice. copying anyone can lose money. koda.gg is not
+          not financial advice, and trades can lose money. koda.gg is not
           connected to fomo, pump.fun or jupiter.
         </p>
         <a

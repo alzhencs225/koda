@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# koda bot: settings with secrets, and saved accounts
+.env*
+koda-backup*.json
+koda-bot*.json
+koda-bot*.tmp

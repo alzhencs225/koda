@@ -1,0 +1,189 @@
+import { checkRealBuy, realHoldings } from '../engine/realPlan'
+import type { RealTrade } from '../engine/realPlan'
+import { changeTrade, refreshBook, updateBook } from '../state/realBook'
+import { getState } from '../state/store'
+import { buildSwap, LAMPORTS, quoteBuy, quoteSell, readFill } from './realTrade'
+import {
+  fetchLamports,
+  fetchMint,
+  fetchStatus,
+  fetchTransaction,
+} from './services'
+import { addressOf, askWallet, Declined, getConnection } from './wallet'
+
+// Makes one real trade: check, prepare, ask your wallet, then read what
+// really happened from Solana.
+
+/** SOL that stays in your wallet for network fees and account deposits. */
+const KEEP_LAMPORTS = 0.01 * LAMPORTS
+const CHECK_MS = 3_000
+const CHECKS = 25
+/** After this long without an answer, a trade counts as unsure. */
+const LOST_MS = 3 * 60_000
+const LOCK = 'koda-real'
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message.toLowerCase() : 'something went wrong'
+
+export interface RealBuy {
+  mint: string
+  symbol: string
+  usd: number
+  /** Set when autopilot follows a paper trade. */
+  positionId?: string
+}
+
+type Draft = Pick<
+  RealTrade,
+  'side' | 'mint' | 'symbol' | 'usd' | 'positionId' | 'buyId'
+>
+
+/** One real trade at a time, also when koda is open in several tabs. */
+function alone<T>(work: () => Promise<T>): Promise<T> {
+  if (!('locks' in navigator)) {
+    return Promise.reject(new Error('this browser is too old for real trades'))
+  }
+  return navigator.locks.request(LOCK, { ifAvailable: true }, (lock) => {
+    if (!lock) throw new Error('another real trade is still busy')
+    return work()
+  }) as Promise<T>
+}
+
+async function run(
+  draft: Draft,
+  prepare: (wallet: string) => Promise<Uint8Array>,
+): Promise<void> {
+  const wallet = addressOf(getConnection())
+  if (!wallet) throw new Error('connect your wallet first')
+  const trade: RealTrade = {
+    ...draft,
+    id: crypto.randomUUID(),
+    at: new Date().toISOString(),
+    wallet,
+    status: 'failed',
+    note: 'it stopped before your wallet was asked',
+  }
+  // Written down first, so a closed page can never lead to a second try.
+  updateBook((book) => ({ ...book, trades: [trade, ...book.trades] }))
+
+  let transaction: Uint8Array
+  try {
+    transaction = await prepare(wallet)
+  } catch (error) {
+    changeTrade(trade.id, { note: messageOf(error) })
+    throw error
+  }
+
+  changeTrade(trade.id, { status: 'asking', note: undefined })
+  let signature: string
+  try {
+    signature = await askWallet(transaction, wallet)
+  } catch (error) {
+    if (error instanceof Declined) {
+      changeTrade(trade.id, { status: 'declined', note: messageOf(error) })
+    } else {
+      changeTrade(trade.id, {
+        status: 'unsure',
+        note: 'your wallet gave an error. look in your wallet to see if it went through',
+      })
+    }
+    throw error
+  }
+  changeTrade(trade.id, { status: 'sent', signature })
+  await finish({ ...trade, signature })
+}
+
+/** Waits for Solana, then writes down what really moved. */
+async function finish(trade: RealTrade): Promise<void> {
+  const { rpcUrl } = getState()
+  const { id, signature, wallet, mint } = trade
+  if (!signature) return
+  for (let i = 0; i < CHECKS; i += 1) {
+    try {
+      const status = await fetchStatus(rpcUrl, signature)
+      if (status?.err) {
+        changeTrade(id, {
+          status: 'failed',
+          note: 'solana refused it. you only paid the network fee',
+        })
+        return
+      }
+      if (status && status.confirmationStatus !== 'processed') {
+        const transaction = await fetchTransaction(rpcUrl, signature)
+        const fill = transaction && readFill(transaction, wallet, mint)
+        if (fill) {
+          changeTrade(id, { status: 'done', note: undefined, ...fill })
+          return
+        }
+      }
+    } catch {
+      // The connection is busy. Look again in a moment.
+    }
+    await wait(CHECK_MS)
+  }
+  changeTrade(id, {
+    status: 'unsure',
+    note: 'solana did not confirm it in time. check again before you repeat it',
+  })
+}
+
+export function buyReal({ mint, symbol, usd, positionId }: RealBuy) {
+  return alone(async () => {
+    const problem = checkRealBuy(refreshBook(), usd, new Date().toISOString())
+    if (problem) throw new Error(problem)
+    await run({ side: 'buy', mint, symbol, usd, positionId }, async (wallet) => {
+      const { rpcUrl } = getState()
+      const [facts, quote, lamports] = await Promise.all([
+        fetchMint(rpcUrl, mint),
+        quoteBuy(mint, usd),
+        fetchLamports(rpcUrl, wallet),
+      ])
+      if (!facts) throw new Error('this coin could not be checked')
+      if (facts.canFreeze) {
+        throw new Error('the maker of this coin can stop you from selling')
+      }
+      if (Number(quote.amountIn) + KEEP_LAMPORTS > lamports) {
+        throw new Error('not enough sol in your wallet, with 0.01 kept for fees')
+      }
+      return buildSwap(quote, wallet, 'buy')
+    })
+  })
+}
+
+export function sellReal(buy: RealTrade) {
+  return alone(async () => {
+    const held = realHoldings(refreshBook()).find((item) => item.id === buy.id)
+    if (!held?.coins || held.coins === '0') {
+      throw new Error('this one is already sold')
+    }
+    if (addressOf(getConnection()) !== held.wallet) {
+      throw new Error('connect the wallet that bought it')
+    }
+    const { mint, symbol, coins } = held
+    await run(
+      { side: 'sell', mint, symbol, usd: 0, buyId: held.id },
+      async (wallet) =>
+        buildSwap(await quoteSell(mint, coins), wallet, 'sell'),
+    )
+  })
+}
+
+/** Looks up trades that were cut off, for example by closing the page. */
+export function recheck(id?: string) {
+  return alone(async () => {
+    const now = Date.now()
+    for (const trade of refreshBook().trades) {
+      const old = now - new Date(trade.at).getTime() > LOST_MS
+      if (id ? trade.id !== id : trade.status === 'unsure') continue
+      if (!['asking', 'sent', 'unsure'].includes(trade.status)) continue
+      if (trade.signature) await finish(trade)
+      else if (trade.status === 'asking' && old) {
+        changeTrade(trade.id, {
+          status: 'unsure',
+          note: 'the page closed while your wallet was asking. look in your wallet',
+        })
+      }
+    }
+  })
+}

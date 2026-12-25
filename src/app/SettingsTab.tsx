@@ -5,6 +5,7 @@ import { COPY_GAP } from '../engine/account'
 import { resetAccount, update } from '../state/store'
 import type { Mode } from '../types/koda'
 import { checkRpcUrl } from '../utils/validation'
+import AlertSettings from './AlertSettings'
 import Backup from './Backup'
 import WalletConnectBar from './WalletConnectBar'
 
@@ -37,8 +38,8 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
         <h2>your {mode} account</h2>
         <p>
           {mode === 'live'
-            ? 'live follows real wallets at real prices, with a pretend balance. '
-            : 'practice uses pretend cash, made-up traders and a made-up market. '}
+            ? 'live follows real wallets and real coins at real prices. the balance you see is paper money. real trades are separate, and off until you set them up. '
+            : 'practice has made-up traders and a made-up market. '}
           each copied buy costs {COPY_GAP * 100}% extra and each sale returns{' '}
           {COPY_GAP * 100}% less, because a copy always lands late. network fees
           are not included.
@@ -83,10 +84,16 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
       <section>
         <h2>your wallet</h2>
         <p>
-          optional, and only shows your address. koda never asks for a
-          signature, seed phrase or private key, so it cannot move your money.
+          optional, and only for real trades. koda never asks for your seed
+          phrase or private key. each trade opens your wallet, and nothing
+          moves until you approve it there.
         </p>
         <WalletConnectBar />
+      </section>
+
+      <section>
+        <h2>alerts</h2>
+        <AlertSettings />
       </section>
 
       <section>
@@ -94,7 +101,8 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
         <p>
           everything is saved in this browser. in live mode, the wallets you
           copy are looked up through the solana connection above. coin prices
-          and searches go to dexscreener.
+          and searches go to dexscreener, the scanner and charts use
+          geckoterminal, and real trades are prepared by jupiter.
         </p>
         <Backup />
       </section>

@@ -1,0 +1,78 @@
+# The koda bot
+
+The website only works while it is open. The bot does the same job without it:
+it runs on your computer, watches the wallets you copy in live mode, and writes
+to Discord or Telegram when something happens.
+
+It makes **paper trades only**. It never asks for a wallet, seed phrase or
+private key, and it cannot move money.
+
+Your computer has to be on, awake and online. If you close the bot, it stops.
+
+## 1. Choose where alerts go
+
+Make a file named `.env.local` in the koda folder. Git ignores it, so it never
+ends up on GitHub. **Never share what is in it**, and never put it in a commit
+or a screenshot. Anyone who has these can write in your name.
+
+### Discord
+
+1. In your own server, open **Server Settings > Integrations > Webhooks**.
+2. Click **New Webhook**, pick a channel, and click **Copy Webhook URL**.
+3. Put it in `.env.local`:
+
+```
+KODA_DISCORD_WEBHOOK=paste the address here
+```
+
+### Telegram
+
+1. Write to **@BotFather** in Telegram, send `/newbot` and follow the questions.
+2. Put the token it gives you in `.env.local`:
+
+```
+KODA_TELEGRAM_TOKEN=paste the token here
+```
+
+3. Open your new bot in Telegram and send it any message.
+4. Run `npm run bot -- --chat`. Copy the line it prints into `.env.local`.
+
+You can use both at once.
+
+## 2. Test it
+
+```
+npm run bot -- --test
+```
+
+You should get a message that says "koda says hi".
+
+## 3. Give it your traders and rules
+
+1. On the website, go to **live** and copy at least one wallet.
+2. Go to **settings > your data** and click **save a backup**.
+3. Move `koda-backup.json` into the koda folder.
+
+## 4. Start it
+
+```
+npm run bot
+```
+
+Stop it with `Ctrl+C`. It saves after every check in `koda-bot.json` and goes on
+from there next time. Buys that happened while it was off are not copied.
+
+- **Changed your traders or rules?** Save a new backup and move it into the
+  folder. The bot starts from the newest file.
+- **Want the bot's trades on the website?** Load `koda-bot.json` with **load a
+  backup**.
+- The bot and the website each have their own account while they run, so their
+  trades can differ.
+
+## More settings
+
+| Line in `.env.local` | What it does |
+| --- | --- |
+| `KODA_SCAN=on` | Tells you when a new coin starts moving and passes your rules |
+| `KODA_TELL_SKIPS=on` | Also tells you about buys your rules skipped |
+| `KODA_RPC_URL=https://...` | Uses your own Solana connection |

@@ -18,10 +18,15 @@ import { updateAccount } from '../state/store'
 import type { Account, Mode, Targets } from '../types/koda'
 import { formatCompactUsd, formatPrice, formatUsd } from '../utils/format'
 import { parseAmount } from '../utils/validation'
+import CoinFacts from './CoinFacts'
+import LiveChart from './LiveChart'
+import RealTicket from './RealTicket'
 
 export interface PickedCoin {
   id: string
   quote: CoinQuote
+  /** The market to draw the chart from, when it is known. */
+  pool?: string
 }
 
 interface BuyDialogProps {
@@ -90,7 +95,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
 
   return (
     <Dialog title={`buy ${quote.symbol}`} onClose={onClose}>
-      <form className="copy-form" onSubmit={handleBuy}>
+      <div className="copy-form coin-info">
         <dl className="facts">
           <div>
             <dt>price</dt>
@@ -105,8 +110,20 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             <dd>{orUnknown(quote.liquidityUsd)}</dd>
           </div>
         </dl>
-        {known && known.trail.length > 1 && (
-          <PriceChart prices={known.trail} label={`${quote.symbol} price`} />
+        {mode === 'live' ? (
+          <LiveChart
+            mint={coin.id}
+            pool={coin.pool}
+            label={`${quote.symbol} price`}
+          />
+        ) : (
+          known &&
+          known.trail.length > 1 && (
+            <PriceChart prices={known.trail} label={`${quote.symbol} price`} />
+          )
+        )}
+        {mode === 'live' && (
+          <CoinFacts account={account} mint={coin.id} pool={coin.pool} />
         )}
 
         {warnings.length > 0 && (
@@ -118,6 +135,9 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
           </div>
         )}
 
+      </div>
+
+      <form className="copy-form" onSubmit={handleBuy}>
         <fieldset>
           <legend>how much?</legend>
           <AmountChips
@@ -134,7 +154,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             </p>
           ) : (
             <p className="fine">
-              you have {formatUsd(account.cashUsd)} of pretend cash
+              {formatUsd(account.cashUsd)} available
               {held.length > 0 && ', and you already hold this coin'}.
             </p>
           )}
@@ -153,6 +173,13 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
           {!account.autopilot &&
             'autopilot is paused, so prices and targets stand still until you start it.'}
         </p>
+        {mode === 'live' && (
+          <RealTicket
+            mint={coin.id}
+            symbol={quote.symbol}
+            amountUsd={amount}
+          />
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -169,7 +196,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
           >
             {buying
               ? 'getting the price'
-              : `buy ${problem || amount === null ? '' : formatUsd(amount)}`}
+              : `${mode === 'live' ? 'paper buy' : 'buy'} ${problem || amount === null ? '' : formatUsd(amount)}`}
           </button>
         </div>
       </form>

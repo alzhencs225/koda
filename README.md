@@ -14,12 +14,16 @@ browser, with no sign-up.
 | | Practice | Live |
 | --- | --- | --- |
 | Traders | Five made-up characters | Any Solana wallet address |
-| Trades and prices | A made-up market | Real, read from Solana and DexScreener |
-| Your balance | A pretend $1,000 | A pretend $1,000 |
+| Trades and prices | A made-up market | Real, read from Solana, DexScreener and GeckoTerminal |
+| Your balance | A pretend $1,000 | $1,000 of paper money |
 
-**koda never trades with real money.** In live mode, each open trade links to
-Jupiter, where you can make the same trade yourself and approve it in your own
-wallet.
+**koda is completely free and open source.** No fees, no paid plan, no sign-up.
+Use it, change it and share it under the [MIT license](LICENSE).
+
+Live mode starts with paper money. If you connect a wallet and set limits, koda
+can also prepare [real trades](docs/real-trades.md) that follow your paper
+account. Real money is off every time you open the page, and **every real trade
+needs your approval in your own wallet**.
 
 ## Features
 
@@ -35,6 +39,13 @@ wallet.
 - Pause, sell one trade or sell everything with one button
 - A market page: look up a coin and buy it yourself, with a warning when your
   own rules would have skipped it
+- A live scanner: top gainers, coins that are moving or just launched, and a
+  filter for your rules
+- Real candle charts, safety checks and a list of who is buying a coin
+- Real trades through Jupiter with a limit per trade and per day, each one
+  approved in your wallet
+- Alerts on Discord or Telegram while the website is closed, with the
+  [koda bot](docs/bot.md)
 - A page for each trade: its price chart, its own targets, and selling a part
 - A look at what a wallet did last before you copy it, and a track record for
   everyone you copy
@@ -50,7 +61,12 @@ each wallet you copy. It compares the wallet's balances before and after to see
 what was bought or sold, so it does not depend on one exchange. Then it checks
 your rules against current prices from DexScreener.
 
-- It runs only while the page is open.
+- The website runs only while the page is open. The [koda bot](docs/bot.md) runs
+  without it, on your own computer.
+- The scanner and charts use a free service with a low limit, so they can be a
+  minute behind.
+- fomo has no public API and its terms do not allow bots, so koda does not read
+  it. Top gainers come from public Solana market data instead.
 - Buys older than two minutes are not copied. Sells always are.
 - It reads up to 10 new transactions per wallet each time, so it can miss trades
   from very busy wallets.
@@ -72,6 +88,7 @@ npm run dev
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Starts a local server that updates as you edit |
+| `npm run bot` | Starts the alert bot, see [docs/bot.md](docs/bot.md) |
 | `npm test` | Tests the engine, live mode, storage and validation |
 | `npm run lint` | Checks for common mistakes |
 | `npm run build` | Checks types and builds the site into `dist` |
@@ -110,12 +127,14 @@ day of collection.
 Everything is saved in your browser under `koda_state_v4`. There is no koda
 server. In live mode, the wallet addresses you copy are sent to the Solana
 connection. The coins involved, and anything you type into the market search, are
-looked up on DexScreener.
+looked up on DexScreener. The scanner, charts and buyers come from GeckoTerminal,
+and real price checks go to Jupiter. The bot also sends its alerts to the Discord
+or Telegram you set up.
 
 ## Not financial advice, and non-custodial
 
-koda.gg never holds funds and never asks for a signature, seed phrase or private
-key. Copying anyone can lose money. koda.gg is not connected to fomo, pump.fun
+koda.gg never holds funds and never asks for a seed phrase or private key. It asks
+your wallet to sign only when you make a real trade, and you can always say no. Copying anyone can lose money. koda.gg is not connected to fomo, pump.fun
 or Jupiter.
 
 ## How it was made

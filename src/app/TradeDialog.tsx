@@ -20,6 +20,7 @@ import {
   formatUsd,
   toneOf,
 } from '../utils/format'
+import LiveChart from './LiveChart'
 import { NO_PRICE, sellNow } from './sellNow'
 
 interface TradeDialogProps {
@@ -92,11 +93,28 @@ function TradeDialog({ mode, account, position, onClose }: TradeDialogProps) {
           {formatSignedUsd(change)}{' '}
           <span>{formatSignedPercent((change / sizeUsd) * 100)}</span>
         </p>
-        <PriceChart
-          prices={coin?.trail ?? []}
-          lines={lines}
-          label={`${symbol} price`}
-        />
+        {mode === 'live' ? (
+          <LiveChart
+            mint={position.coinId}
+            lines={lines}
+            label={`${symbol} price`}
+            fallback={
+              coin && coin.trail.length > 1 ? (
+                <PriceChart
+                  prices={coin.trail}
+                  lines={lines}
+                  label={`${symbol} price`}
+                />
+              ) : undefined
+            }
+          />
+        ) : (
+          <PriceChart
+            prices={coin?.trail ?? []}
+            lines={lines}
+            label={`${symbol} price`}
+          />
+        )}
         <dl className="facts">
           <div>
             <dt>{finished === null ? 'sells for' : 'sold for'}</dt>

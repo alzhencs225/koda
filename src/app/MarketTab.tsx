@@ -15,6 +15,7 @@ import {
 } from '../utils/format'
 import BuyDialog from './BuyDialog'
 import type { PickedCoin } from './BuyDialog'
+import LiveScan from './LiveScan'
 
 interface MarketTabProps {
   mode: Mode
@@ -99,8 +100,8 @@ function MarketTab({ mode, account }: MarketTabProps) {
         <h1>market</h1>
         <p>
           {mode === 'practice'
-            ? 'found one you like? buy it yourself, with practice cash. every coin here is made up.'
-            : 'look up any solana coin and buy it with pretend cash, at its real price.'}
+            ? 'found one you like? buy it yourself. every coin here is made up.'
+            : 'real coins at real prices. click one for its chart, its safety checks and who is buying.'}
         </p>
       </div>
 
@@ -145,7 +146,7 @@ function MarketTab({ mode, account }: MarketTabProps) {
         {rows.length === 0 ? (
           <p className="empty">
             {mode === 'live' && !found
-              ? 'coins you hold show up here. search to find a new one.'
+              ? 'search for any solana coin, or pick one from the scanner below.'
               : 'no coin with that name.'}
           </p>
         ) : (
@@ -202,6 +203,8 @@ function MarketTab({ mode, account }: MarketTabProps) {
           </p>
         )}
       </section>
+
+      {mode === 'live' && <LiveScan account={account} />}
 
       {picked && (
         <BuyDialog

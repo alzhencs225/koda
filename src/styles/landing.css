@@ -1096,8 +1096,13 @@
     order: -1;
   }
 
+  .agree-crew {
+    gap: 4px;
+  }
+
   .agree-crew .face {
-    gap: 4x;
+    width: 42px;
+    height: 42px;
   }
 
   .crew ul {
