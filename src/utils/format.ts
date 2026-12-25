@@ -28,8 +28,10 @@ export function formatUsd(value: number): string {
   return usd.format(value)
 }
 
-/** 85000 -> "$85k" */
+/** 85000 -> "$85k", 0.9 -> "$0.90" */
 export function formatCompactUsd(value: number): string {
+  // Whole dollars stay short. A single digit after the dot looks unfinished.
+  if (Math.abs(value) < 1_000 && !Number.isInteger(value)) return usd.format(value)
   return compactUsd.format(value).toLowerCase()
 }
 

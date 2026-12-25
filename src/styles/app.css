@@ -219,7 +219,10 @@
 .chart-start {
   position: absolute;
   left: 28px;
-  padding-top: 5px;
+  margin-top: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--deep);
   color: var(--mist);
   font-size: 0.8125rem;
 }
@@ -887,11 +890,14 @@
 .dialog {
   width: min(540px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
-  padding: 28px;
+  --dialog-pad: 28px;
+
+  padding: 0 var(--dialog-pad) var(--dialog-pad);
   border: 0;
   border-radius: var(--radius-large);
   background: var(--deep);
   color: var(--ink);
+  scroll-padding-top: 80px;
 }
 
 .dialog h2:focus {
@@ -902,9 +908,41 @@
   background: rgb(0 0 0 / 74%);
 }
 
-.dialog h2 {
-  margin-bottom: 18px;
+/* Stays in view, so a long window can always be closed. */
+.dialog-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 calc(-1 * var(--dialog-pad)) 10px;
+  padding: 16px var(--dialog-pad) 12px;
+  background: var(--deep);
+}
+
+.dialog-head h2 {
+  margin: 0;
   font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.dialog-head button {
+  flex: none;
+  width: 40px;
+  min-height: 40px;
+  margin-right: -10px;
+  padding: 0;
+  border-color: transparent;
+}
+
+.dialog-head svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
 }
 
 .copy-form {
@@ -1189,7 +1227,7 @@ section > .error,
   }
 
   .dialog {
-    padding: 22px 18px;
+    --dialog-pad: 18px;
   }
 }
 

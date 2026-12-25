@@ -36,9 +36,16 @@ function Dialog({ title, onClose, children }: DialogProps) {
         onClose()
       }}
     >
-      <h2 id={titleId} ref={titleRef} tabIndex={-1}>
-        {title}
-      </h2>
+      <header className="dialog-head">
+        <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+          {title}
+        </h2>
+        <button type="button" aria-label="close" onClick={onClose}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 3l10 10M13 3L3 13" />
+          </svg>
+        </button>
+      </header>
       {children}
     </dialog>
   )

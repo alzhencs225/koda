@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { formatPrice, formatSignedPercent, formatSpan } from './format'
+import { formatCompactUsd, formatPrice, formatSignedPercent, formatSpan } from './format'
 
 it('keeps prices short, however small they are', () => {
   expect(formatPrice(1234.5)).toBe('$1,234.50')
@@ -25,5 +25,15 @@ it('says long times in months and years', () => {
     '23 months',
     '2 years',
     '3 years',
+  ])
+})
+
+it('writes cents in full', () => {
+  expect([0.9, 972.3, 25, 85_000, 1_250_000].map(formatCompactUsd)).toEqual([
+    '$0.90',
+    '$972.30',
+    '$25',
+    '$85k',
+    '$1.3m',
   ])
 })

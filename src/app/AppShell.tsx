@@ -13,6 +13,7 @@ import type { Mode } from '../types/koda'
 import { formatSignedUsd } from '../utils/format'
 import { download } from '../utils/download'
 import type { Tab } from '../utils/useRoute'
+import { useOnline } from '../utils/useOnline'
 import { useTitle } from '../utils/useTitle'
 import AutopilotTab from './AutopilotTab'
 import LiveDesk from './LiveDesk'
@@ -45,6 +46,7 @@ const RawCopy = ({ text }: { text: string }) => (
 function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
   const { state, damaged, dropped, raw, saveFailed } = useKoda()
   const { mode } = state
+  const online = useOnline()
   const real = useRealAutopilot()
   const connection = useConnection()
   const { agreed } = useBook()
@@ -136,6 +138,12 @@ function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
             ok
           </button>
         </div>
+      )}
+      {!online && (
+        <p className="notice" role="alert">
+          you are offline. prices stand still, and koda cannot see new trades or
+          sell at your targets until you are back.
+        </p>
       )}
       {saveFailed && (
         <p className="notice" role="alert">

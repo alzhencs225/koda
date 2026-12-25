@@ -332,3 +332,13 @@ button:disabled {
     opacity: 0;
   }
 }
+
+/* With high contrast colors, a filled button looks like every other one. */
+@media (forced-colors: active) {
+  [aria-pressed='true'],
+  [aria-current='page'],
+  [role='switch'][aria-checked='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}

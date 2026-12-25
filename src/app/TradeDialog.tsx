@@ -86,6 +86,17 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
     })
   }
 
+  function saveNote() {
+    if (note.trim() === (position.note ?? '')) return
+    updateAccount('practice', (current) => setNote(current, position.id, note))
+  }
+
+  // Escape closes the dialog while the cursor is still in the note.
+  function handleClose() {
+    saveNote()
+    onClose()
+  }
+
   async function handleSell(share: number) {
     setSelling(true)
     setError(null)
@@ -99,7 +110,7 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
   }
 
   return (
-    <Dialog title={symbol} onClose={onClose}>
+    <Dialog title={symbol} onClose={handleClose}>
       <div className="ticket">
         <p className={`ticket-result ${toneOf(change) ?? ''}`}>
           {formatSignedUsd(change)}{' '}
@@ -191,15 +202,7 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
             </fieldset>
           </>
         )}
-        <form
-          className="note-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            updateAccount('practice', (current) =>
-              setNote(current, position.id, note),
-            )
-          }}
-        >
+        <div className="note-form">
           <label htmlFor="trade-note">your note</label>
           <textarea
             id="trade-note"
@@ -208,13 +211,9 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
             placeholder="why this trade, or what you learned"
             value={note}
             onChange={(event) => setNoteText(event.target.value)}
+            onBlur={saveNote}
           />
-          {note.trim() !== (position.note ?? '') && (
-            <button type="submit" className="small-button">
-              save note
-            </button>
-          )}
-        </form>
+        </div>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -231,7 +230,7 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
           >
             save a picture
           </button>
-          <button type="button" onClick={onClose}>
+          <button type="button" onClick={handleClose}>
             done
           </button>
         </div>
