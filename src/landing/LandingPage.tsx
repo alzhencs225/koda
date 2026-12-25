@@ -93,7 +93,12 @@ const QUESTIONS = [
   {
     question: 'does it run when i close the page?',
     answer:
-      'no. koda lives in your browser, so autopilot runs while the page is open. when you come back, it checks their last few trades for sells you missed and leaves old buys alone.',
+      'the website does not. when you come back, it checks their last few trades for sells you missed and leaves old buys alone. the free koda bot does run without the page, on your own computer. it trades pretend money and tells you on discord or telegram.',
+  },
+  {
+    question: 'can i use it from my phone?',
+    answer:
+      'yes, the website works on a phone. and if you run the bot on your computer, you can write to it in telegram: buy, sell, copy a wallet or ask for a report. that part is pretend money only.',
   },
   {
     question: 'will copying a good trader make me money?',
