@@ -128,6 +128,8 @@ export interface Position {
   highPriceUsd?: number
   /** Half was sold at the take profit. The rest never becomes a loss on purpose. */
   halfSold?: boolean
+  /** What they sold so far that was too little for you to follow, from 0 to 1. */
+  owedShare?: number
   /** Why you did it, or what you learned. In your own words. */
   note?: string
 }

@@ -343,7 +343,8 @@ const NEARLY_ALL = 0.95
 
 /**
  * The trader sold a share of what they had, from 0 to 1. Sells the same share
- * of your copy, unless you chose to decide.
+ * of your copy, unless you chose to decide. Tiny sales add up first, so your
+ * list does not fill with trades of a few cents.
  */
 export function traderSold(
   account: Account,
@@ -362,12 +363,24 @@ export function traderSold(
   return openPositions(next)
     .filter((item) => item.followId === follow.id && item.coinId === coinId)
     .reduce((current, item) => {
-      if (share >= NEARLY_ALL) {
+      const total = 1 - (1 - (item.owedShare ?? 0)) * (1 - share)
+      if (total >= NEARLY_ALL) {
         const reason = `${follow.name} sold`
         return sellPosition(current, item.id, now, reason, signature)
       }
-      const reason = `${follow.name} sold ${Math.round(share * 100)}% of theirs`
-      return sellShare(current, item.id, share, now, reason, signature)
+      const tooLittle = item.sizeUsd * total < MIN_COPY_USD
+      const owed: Account = {
+        ...current,
+        positions: current.positions.map((other) =>
+          other.id === item.id
+            ? { ...other, owedShare: tooLittle ? total : undefined }
+            : other,
+        ),
+      }
+      if (tooLittle) return owed
+      const percent = total < 0.01 ? 'under 1' : Math.round(total * 100)
+      const reason = `${follow.name} sold ${percent}% of theirs`
+      return sellShare(owed, item.id, total, now, reason, signature)
     }, next)
 }
 

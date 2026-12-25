@@ -230,6 +230,7 @@ const isPosition = shape<Position>({
   maxMinutes: optional(isAmount),
   highPriceUsd: optional(isAmount),
   halfSold: optional(isFlag),
+  owedShare: optional(isAmount),
   note: optional(isText),
 })
 

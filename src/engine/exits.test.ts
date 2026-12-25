@@ -102,6 +102,21 @@ describe('when they sell', () => {
     const none = traderSold(some, follow, 'coin', later(2), 'tx2', 0.97)
     expect(openPositions(none)).toEqual([])
   })
+
+  it('adds up tiny sales until they are worth following', () => {
+    const bought = buy(createAccount(), {})
+    const sliver = (account: typeof bought, minute: number) =>
+      traderSold(account, follow, 'coin', later(minute), 'tx', 0.004)
+    const twice = sliver(sliver(bought, 1), 2)
+    expect(twice.positions).toHaveLength(1)
+    expect(twice.activity).toHaveLength(bought.activity.length)
+    expect(openPositions(twice)[0].sizeUsd).toBe(100)
+
+    const third = sliver(twice, 3)
+    expect(openPositions(third)[0].sizeUsd).toBeCloseTo(100 * 0.996 ** 3)
+    expect(openPositions(third)[0].owedShare).toBeUndefined()
+    expect(lastReason(third).text).toBe('someone sold 1% of theirs')
+  })
 })
 
 describe('new rules', () => {
