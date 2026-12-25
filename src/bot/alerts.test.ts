@@ -1,7 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { buyCoin, createAccount, sellPosition } from '../engine/account'
 import { linkMaker } from './links'
-import { describeActivity, newActivity, sendAlert, toMessages } from './alerts'
+import {
+  describeActivity,
+  describeAgreement,
+  newActivity, sendAlert,
+  toMessages,
+} from './alerts'
 
 const NOW = '2026-12-24T12:00:00.000Z'
 
@@ -27,6 +32,20 @@ it('tells only what is new, oldest first', () => {
   expect(lines[0]).toContain('/koda/#/app/market/mint')
   expect(lines[1]).toContain('paper sell: bonk, -$')
   expect(newActivity(after, after)).toEqual([])
+})
+
+it('says when more than one of your traders bought a coin', () => {
+  const at = NOW
+  const account = {
+    ...createAccount(),
+    sightings: [
+      { followId: 'a', coinId: 'mint', at },
+      { followId: 'b', coinId: 'mint', at },
+      { followId: 'a', coinId: 'other', at },
+    ],
+  }
+  expect(describeAgreement(account, 'mint')).toContain('2 of your traders')
+  expect(describeAgreement(account, 'other')).toBe('')
 })
 
 it('packs lines together without going over the limit', () => {

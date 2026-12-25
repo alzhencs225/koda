@@ -23,6 +23,7 @@ import {
 import { describeTargets } from './describeTargets'
 import LiveChart from './LiveChart'
 import { NO_PRICE, sellNow } from './sellNow'
+import { saveTradePicture } from './tradePicture'
 
 interface TradeDialogProps {
   account: Account
@@ -193,6 +194,16 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
           </p>
         )}
         <div className="dialog-actions">
+          <button
+            type="button"
+            onClick={() =>
+              saveTradePicture(position, account).catch(() =>
+                setError('this browser could not make the picture.'),
+              )
+            }
+          >
+            save a picture
+          </button>
           <button type="button" onClick={onClose}>
             done
           </button>

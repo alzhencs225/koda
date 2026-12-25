@@ -45,6 +45,16 @@ export function describeActivity(
   return `⏭️ skipped ${item.symbol} from ${item.traderName}. ${why}`
 }
 
+/** "👥 3 of your traders bought it in the last hour", or nothing for one. */
+export function describeAgreement(account: Account, coinId: string): string {
+  const agreed = new Set(
+    account.sightings
+      .filter((item) => item.coinId === coinId)
+      .map((item) => item.followId),
+  ).size
+  return agreed < 2 ? '' : `\n   👥 ${agreed} of your traders bought it in the last hour`
+}
+
 export function describeCoin(coin: ScannedCoin, link: MakeLink): string {
   const { symbol, priceUsd, liquidityUsd } = coin.quote
   return [

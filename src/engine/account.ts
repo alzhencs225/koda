@@ -35,6 +35,9 @@ const AGREE_MS = 60 * 60 * 1000
 /** Stands in for a trader on the coins you buy yourself. */
 export const YOU = 'you'
 
+/** With less than this in its market, nobody could sell the coin again. */
+export const DEAD_LIQUIDITY_USD = 100
+
 /** Copies smaller than this are not worth making. */
 export const MIN_COPY_USD = 1
 

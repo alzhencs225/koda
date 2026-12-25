@@ -1,4 +1,7 @@
 import {
+  buyCoin,
+  checkOwnBuy,
+  DEAD_LIQUIDITY_USD,
   firstFollow,
   openPositions,
   removeFollow,
@@ -10,10 +13,16 @@ import {
   totalValue,
   withPrice,
 } from '../engine/account'
+import { cancelOrder, ordersOf, placeOrder } from '../engine/orders'
 import { fetchQuotes } from '../live/services'
 import { REPORT_SIZE_USD, studyWallet } from '../live/peekWallet'
 import type { Account, AppState } from '../types/koda'
-import { formatSignedUsd, formatUsd, shortAddress } from '../utils/format'
+import {
+  formatPrice,
+  formatSignedUsd,
+  formatUsd,
+  shortAddress,
+} from '../utils/format'
 import { isSolanaAddress, parseAmount } from '../utils/validation'
 
 // What you can write to the bot in Telegram. It is paper money only, so the
@@ -23,7 +32,9 @@ export const COMMANDS = [
   { command: 'status', description: 'how your paper account is doing' },
   { command: 'trades', description: 'your open trades' },
   { command: 'traders', description: 'who you copy' },
+  { command: 'buy', description: 'buy <coin address> [dollars], add -10% to wait for a fall' },
   { command: 'sell', description: 'sell bonk, or sell all' },
+  { command: 'cancel', description: 'drop every order that still waits' },
   { command: 'copy', description: 'copy <wallet address> [dollars per trade]' },
   { command: 'stop', description: 'stop copying <name or address>' },
   { command: 'report', description: 'how good is <wallet address>?' },
@@ -71,13 +82,21 @@ function status(account: Account): string {
 
 function listTrades(account: Account): string {
   const open = openPositions(account)
-  if (open.length === 0) return 'nothing open.'
+  const waiting = ordersOf(account).map(
+    (order) =>
+      `waiting: ${order.symbol}, ${formatUsd(order.sizeUsd)} at ${formatPrice(order.priceUsd)}`,
+  )
+  if (open.length + waiting.length === 0) return 'nothing open.'
   const lines = open.slice(0, MAX_LISTED).map((item) => {
     const change = saleValue(account, item) - item.sizeUsd
     return `${item.symbol}: ${formatUsd(item.sizeUsd)} in, ${formatSignedUsd(change)}, from ${item.traderName}`
   })
   const more = open.length - lines.length
-  return [...lines, ...(more > 0 ? [`and ${more} more.`] : [])].join('\n')
+  return [
+    ...lines,
+    ...(more > 0 ? [`and ${more} more.`] : []),
+    ...waiting,
+  ].join('\n')
 }
 
 function listTraders(account: Account): string {
@@ -89,6 +108,58 @@ function listTraders(account: Account): string {
       return active ? who : `${who}, paused`
     })
     .join('\n')
+}
+
+/** The same targets the website starts with. */
+const BUY_TARGETS = { takeProfitPct: 0, stopLossPct: 50 }
+
+async function buy(account: Account, words: string[], now: string): Promise<Answer> {
+  const same = (text: string) => ({ practice: account, text })
+  const [address = '', ...rest] = words
+  if (!isSolanaAddress(address)) return same('add the address of a coin, 32 to 44 letters and numbers.')
+  const fall = rest.find((word) => word.endsWith('%'))
+  const size = rest.find((word) => !word.endsWith('%'))
+  const sizeUsd = size === undefined ? FIRST_SIZE_USD : parseAmount(size)
+  const dropPct = fall === undefined ? null : parseAmount(fall.replace('-', ''))
+  if (sizeUsd === null || rest.length > 2) return same('try /buy ADDRESS 20, or /buy ADDRESS 20 -10%.')
+  if (fall !== undefined && (dropPct === null || dropPct <= 0 || dropPct >= 100)) {
+    return same('the fall has to be from 1 to 99 percent.')
+  }
+  const problem = checkOwnBuy(account, sizeUsd)
+  if (problem) return same(problem)
+
+  const quote = (await fetchQuotes([address]))[address]
+  if (!quote) return same('no price for that coin right now, so nothing was bought.')
+  if (quote.liquidityUsd !== null && quote.liquidityUsd < DEAD_LIQUIDITY_USD) {
+    return same('there is almost no money left in its market, so you could not sell it again.')
+  }
+  const coins = {
+    ...account.coins,
+    [address]: withPrice(account.coins[address], quote),
+  }
+  const id = `own-${crypto.randomUUID()}`
+  const ready = { ...account, coins }
+  if (dropPct === null) {
+    return {
+      practice: buyCoin(ready, id, address, sizeUsd, BUY_TARGETS, now),
+      text: `bought ${quote.symbol} for ${formatUsd(sizeUsd)} of paper money at ${formatPrice(quote.priceUsd)}. it sells at -50%.`,
+    }
+  }
+  const practice = placeOrder(ready, { id, coinId: address, sizeUsd, dropPct }, BUY_TARGETS, now)
+  const order = ordersOf(practice).find((item) => item.id === id)
+  if (!order) return same('you already have too many orders waiting.')
+  return {
+    practice,
+    text: `waiting. buys ${quote.symbol} for ${formatUsd(sizeUsd)} at ${formatPrice(order.priceUsd)} or lower.`,
+  }
+}
+
+function cancelAll(account: Account): Answer {
+  const orders = ordersOf(account)
+  return {
+    practice: orders.reduce((current, { id }) => cancelOrder(current, id), account),
+    text: orders.length === 0 ? 'no orders were waiting.' : `dropped ${orders.length} waiting ${orders.length === 1 ? 'order' : 'orders'}.`,
+  }
 }
 
 async function sell(account: Account, words: string[], now: string): Promise<Answer> {
@@ -209,6 +280,10 @@ export async function answer(
       return { practice, text: listTrades(practice) }
     case 'traders':
       return { practice, text: listTraders(practice) }
+    case 'buy':
+      return buy(practice, words, now)
+    case 'cancel':
+      return cancelAll(practice)
     case 'sell':
       return sell(practice, words, now)
     case 'copy':

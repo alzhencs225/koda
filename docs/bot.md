@@ -91,6 +91,8 @@ With Telegram set up, you can write to your bot. It answers right away.
 | `/status` | How your paper account is doing |
 | `/trades` | Your open trades |
 | `/traders` | Who you copy |
+| `/buy ADDRESS 20` | Buys a coin with $20. Add `-10%` to wait until it falls that far |
+| `/cancel` | Drops every order that still waits |
 | `/sell bonk` | Sells that coin at the current price. `/sell all` sells everything |
 | `/copy ADDRESS 20` | Copies a wallet with $20 per trade. Your rules still decide |
 | `/stop NAME` | Stops copying someone. Open trades stay |
@@ -102,6 +104,9 @@ This is **paper money only**. The bot has no command for real trades.
 It listens only to the chat in `KODA_TELEGRAM_CHAT`, and ignores what you wrote
 while it was off. If that chat is a group, everyone in the group can use it.
 These changes are saved in `koda-bot.json`, not on the website.
+
+When two or more of your traders bought the same coin within an hour, the alert
+says so.
 
 ## Buy it yourself from an alert
 

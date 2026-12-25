@@ -8,7 +8,7 @@ import { PUBLIC_RPC_URL, SOLANA_RPC_URL } from '../live/services'
 import { scanCoins } from '../live/scan'
 import type { Account, AppState } from '../types/koda'
 import type { MakeLink } from './links'
-import { describeActivity, describeCoin, newActivity } from './alerts'
+import { describeAgreement, describeActivity, describeCoin, newActivity } from './alerts'
 
 // One step of the bot. scripts/bot.mjs repeats it and saves the result.
 
@@ -73,7 +73,9 @@ export async function botStep(
       const bought = practice.positions.find(
         (position) => item.id === `buy-${position.id}`,
       )
-      return describeActivity(item, link, bought?.coinId)
+      const coinId = bought?.coinId ?? item.coinId
+      const line = describeActivity(item, link, coinId)
+      return coinId ? line + describeAgreement(practice, coinId) : line
     })
   const unread = news.unread ?? false
   return { state: { ...state, practice }, lines, unread }

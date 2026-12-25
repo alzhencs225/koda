@@ -65,7 +65,7 @@ The five characters on the website trade in a made-up market. They are only a de
 - Alerts on Discord or Telegram while the website is closed, with the
   [koda bot](docs/bot.md). It hears trades within seconds, and each buy alert has a
   link that opens koda on that coin. The link never buys by itself.
-- Run your paper account from Telegram: `/status`, `/sell bonk`, `/copy`, `/report`
+- Run your paper account from Telegram: `/status`, `/buy`, `/sell`, `/copy`, `/report`
   and more
 - A page for each trade: its price chart, its own targets, and selling a part
 - A look at what a wallet did last before you copy it, and a track record for
@@ -73,6 +73,7 @@ The five characters on the website trade in a made-up market. They are only a de
 - Skipped trades can still be bought with one click
 - An optional account with a username and 12 words, without an email
 - A backup file, to keep your data safe or move it to another computer
+- A picture of any practice trade to share. It always says the money was pretend
 - Finished trades with the price in, the price out and the time held, which you
   can save as a spreadsheet
 

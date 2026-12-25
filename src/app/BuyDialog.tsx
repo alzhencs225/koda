@@ -7,6 +7,7 @@ import {
   buyCoin,
   checkOwnBuy,
   COPY_GAP,
+  DEAD_LIQUIDITY_USD,
   openPositions,
   withPrice,
 } from '../engine/account'
@@ -40,9 +41,6 @@ interface BuyDialogProps {
   coin: PickedCoin
   onClose: () => void
 }
-
-/** With less than this in its market, nobody could sell the coin again. */
-const DEAD_LIQUIDITY_USD = 100
 
 const SIZES = { practice: [25, 50, 100], live: [2, 5, 10] }
 

@@ -11,6 +11,7 @@ import {
 } from '../utils/format'
 import { download } from '../utils/download'
 import { toCsv } from './finished'
+import { saveTradePicture } from './tradePicture'
 
 const FIRST = 12
 
@@ -40,6 +41,14 @@ function FinishedTrades({ positions }: { positions: Position[] }) {
                   {formatPrice(position.entryPriceUsd)} to{' '}
                   {formatPrice(position.exitPriceUsd ?? 0)}
                 </p>
+                <button
+                  type="button"
+                  className="link"
+                  aria-label={`save a picture of ${position.symbol}`}
+                  onClick={() => void saveTradePicture(position).catch(() => {})}
+                >
+                  save a picture
+                </button>
               </div>
               <p className={`amount ${toneOf(result) ?? ''}`}>
                 {formatSignedUsd(result)}

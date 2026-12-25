@@ -67,6 +67,36 @@ it('keeps what has no fresh price, and says so', async () => {
   expect((await say(holding(), '/sell doge')).reply).toContain('no coin like that')
 })
 
+it('buys a coin, or waits for a lower price', async () => {
+  const start = createDefaultState()
+  quotes.list = { [WALLET]: quote('bonk', 10) }
+  const bought = await say(start, `/buy ${WALLET} 20`)
+  expect(openPositions(bought.state.practice)).toMatchObject([
+    { symbol: 'bonk', sizeUsd: 20, stopLossPct: 50 },
+  ])
+  const waiting = await say(start, `/buy ${WALLET} 20 -10%`)
+  expect(waiting.state.practice.orders).toMatchObject([
+    { sizeUsd: 20, priceUsd: 9 },
+  ])
+  expect((await say(waiting.state, '/trades')).reply).toContain('waiting: bonk')
+  const dropped = await say(waiting.state, '/cancel')
+  expect(dropped.state.practice.orders).toEqual([])
+})
+
+it('refuses buys that make no sense', async () => {
+  const start = createDefaultState()
+  quotes.list = { [WALLET]: { ...quote('dead', 1), liquidityUsd: 3 } }
+  for (const text of [
+    '/buy',
+    `/buy ${WALLET}`,
+    `/buy ${WALLET} 5000`,
+    `/buy ${WALLET} lots`,
+    `/buy ${WALLET} 20 -100%`,
+  ]) {
+    expect((await say(start, text)).state).toEqual(start)
+  }
+})
+
 it('copies, pauses, resumes and stops', async () => {
   const start = createDefaultState()
   expect((await say(start, '/copy nonsense')).state).toEqual(start)
