@@ -14,11 +14,17 @@ import {
 import { MAX_ORDERS, ordersOf, placeOrder } from '../engine/orders'
 import { checkRealBuy } from '../engine/realPlan'
 import { checkCoinRules } from '../engine/rules'
+import {
+  isWatching,
+  MAX_WATCHED,
+  toggleWatch,
+  watchedOf,
+} from '../engine/watchlist'
 import { buyOwn } from '../live/liveWallet'
 import { fetchQuotes } from '../live/services'
 import type { CoinQuote } from '../live/services'
 import { useBook } from '../state/realBook'
-import { updateAccount } from '../state/store'
+import { update, updateAccount, useKoda } from '../state/store'
 import type { Account, Mode, Targets } from '../types/koda'
 import { formatCompactUsd, formatPrice, formatUsd } from '../utils/format'
 import { parseAmount } from '../utils/validation'
@@ -47,6 +53,9 @@ const SIZES = { practice: [25, 50, 100], live: [2, 5, 10] }
 /** Buy a coin yourself, with the same targets a copied trade can have. */
 function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
   const book = useBook()
+  const { state } = useKoda()
+  const watching = isWatching(state, coin.id)
+  const watchFull = !watching && watchedOf(state).length >= MAX_WATCHED
   const [openedAt] = useState(() => new Date().toISOString())
   const [size, setSize] = useState(
     mode === 'live' ? String(book.maxTradeUsd) : '50',
@@ -135,7 +144,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
   }
 
   return (
-    <Dialog title={`buy ${quote.symbol}`} onClose={onClose}>
+    <Dialog title={quote.symbol} onClose={onClose}>
       <div className="copy-form coin-info">
         <dl className="facts">
           <div>
@@ -151,6 +160,27 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             <dd>{orUnknown(quote.liquidityUsd)}</dd>
           </div>
         </dl>
+        <button
+          type="button"
+          className="small-button watch-button"
+          aria-pressed={watching}
+          disabled={watchFull}
+          onClick={() =>
+            update((current) =>
+              toggleWatch(
+                current,
+                { id: coin.id, symbol: quote.symbol, priceUsd: quote.priceUsd },
+                new Date().toISOString(),
+              ),
+            )
+          }
+        >
+          {watching
+            ? 'on your watchlist'
+            : watchFull
+              ? 'your watchlist is full'
+              : 'add to watchlist'}
+        </button>
         <LiveChart
           mint={coin.id}
           pool={coin.pool}

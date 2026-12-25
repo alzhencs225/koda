@@ -15,7 +15,13 @@ import { saveTradePicture } from './tradePicture'
 
 const FIRST = 12
 
-function FinishedTrades({ positions }: { positions: Position[] }) {
+interface FinishedTradesProps {
+  positions: Position[]
+  /** Left out where a dialog is already open. */
+  onOpen?: (position: Position) => void
+}
+
+function FinishedTrades({ positions, onOpen }: FinishedTradesProps) {
   const [all, setAll] = useState(false)
   if (positions.length === 0) {
     return <p className="empty">nothing finished yet.</p>
@@ -29,7 +35,17 @@ function FinishedTrades({ positions }: { positions: Position[] }) {
           return (
             <li key={position.id} className="trade">
               <div>
-                <strong>{position.symbol}</strong>
+                {onOpen ? (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => onOpen(position)}
+                  >
+                    {position.symbol}
+                  </button>
+                ) : (
+                  <strong>{position.symbol}</strong>
+                )}
                 <p>
                   {formatUsd(sizeUsd)}{' '}
                   {position.traderName === 'you'
@@ -41,9 +57,10 @@ function FinishedTrades({ positions }: { positions: Position[] }) {
                   {formatPrice(position.entryPriceUsd)} to{' '}
                   {formatPrice(position.exitPriceUsd ?? 0)}
                 </p>
+                {position.note && <p className="trade-note">{position.note}</p>}
                 <button
                   type="button"
-                  className="link"
+                  className="link quiet"
                   aria-label={`save a picture of ${position.symbol}`}
                   onClick={() => void saveTradePicture(position).catch(() => {})}
                 >

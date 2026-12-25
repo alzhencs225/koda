@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { COPY_GAP } from '../engine/account'
+import { checkConnection } from '../live/services'
 import { resetAccount, update } from '../state/store'
 import type { Mode } from '../types/koda'
 import { checkRpcUrl } from '../utils/validation'
@@ -19,14 +20,29 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
   const [confirming, setConfirming] = useState(false)
   const [url, setUrl] = useState(rpcUrl)
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null)
+  const [checking, setChecking] = useState(false)
   const id = useId()
 
-  function handleSave(event: FormEvent) {
+  async function handleSave(event: FormEvent) {
     event.preventDefault()
     const trimmed = url.trim()
-    const problem = checkRpcUrl(trimmed)
-    if (!problem) update((state) => ({ ...state, rpcUrl: trimmed }))
-    setNote({ text: problem ?? 'saved.', bad: Boolean(problem) })
+    setChecking(true)
+    // Going back to the public one is always fine, also while it is busy.
+    const problem =
+      checkRpcUrl(trimmed) ?? (trimmed ? await checkConnection(trimmed) : null)
+    const bad = problem !== null
+    if (!bad) update((state) => ({ ...state, rpcUrl: trimmed }))
+    setNote(
+      bad
+        ? { text: problem, bad }
+        : {
+            text: trimmed
+              ? 'saved. it answers, and it is the real solana network.'
+              : 'saved. koda uses the free public connection.',
+            bad,
+          },
+    )
+    setChecking(false)
   }
 
   return (
@@ -69,7 +85,9 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
                 setNote(null)
               }}
             />
-            <button type="submit">save</button>
+            <button type="submit" disabled={checking}>
+              {checking ? 'checking' : 'save'}
+            </button>
           </div>
           {note && (
             <p className={note.bad ? 'error' : 'fine'} role="status">

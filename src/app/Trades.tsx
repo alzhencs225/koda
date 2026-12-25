@@ -50,7 +50,10 @@ function Trades({ account, positions, onSell, onSellAll }: TradesProps) {
       </div>
 
       {view === 'finished' ? (
-        <FinishedTrades positions={finished} />
+        <FinishedTrades
+          positions={finished}
+          onOpen={(position) => setOpenedId(position.id)}
+        />
       ) : (
         <>
           <OpenTrades

@@ -1068,7 +1068,9 @@ section > .error,
 }
 
 .presets button {
-  display: block;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
   width: 100%;
   height: 100%;
   padding: 16px 18px;
@@ -1257,5 +1259,69 @@ section > .error,
   to {
     opacity: 0;
     transform: scale(3.4);
+  }
+}
+
+/* ------------------------------------------------- Watchlist and notes */
+
+.watch-button {
+  justify-self: start;
+}
+
+.watch-button[aria-pressed='true'] {
+  border-color: var(--moon);
+  color: var(--moon);
+}
+
+.watchlist li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding-block: 12px;
+}
+
+.watchlist div > p {
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.trade div .trade-note {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.note-form {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.note-form label {
+  font-weight: 600;
+}
+
+.note-form textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--night);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.note-form textarea::placeholder {
+  color: var(--mist);
+}
+
+@media (max-width: 560px) {
+  .watchlist li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .watchlist .row-buttons {
+    grid-column: 1 / -1;
   }
 }

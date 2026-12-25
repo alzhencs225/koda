@@ -72,7 +72,10 @@ export function formatSignedUsd(value: number): string {
 export function formatSignedPercent(value: number): string {
   const rounded = Math.round(value * 10) / 10
   if (rounded === 0) return '0%'
-  return `${rounded > 0 ? '+' : '-'}${Math.abs(rounded)}%`
+  // A tenth of a percent says nothing on a number this big.
+  const size = Math.abs(rounded)
+  const shown = size < 1_000 ? size : Math.round(size).toLocaleString('en-US')
+  return `${rounded > 0 ? '+' : '-'}${shown}%`
 }
 
 /** The class that colors a gain or a loss. Nothing for an even result. */

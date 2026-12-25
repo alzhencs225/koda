@@ -17,7 +17,7 @@ function cell(value: string | number): string {
 
 export function toCsv(positions: Position[]): string {
   const head =
-    'coin,trader,bought at,sold at,spent usd,result usd,price paid,price sold'
+    'coin,trader,bought at,sold at,spent usd,result usd,price paid,price sold,note'
   const lines = positions.map((item) =>
     [
       item.symbol,
@@ -28,6 +28,7 @@ export function toCsv(positions: Position[]): string {
       resultOf(item) ?? 0,
       item.entryPriceUsd,
       item.exitPriceUsd ?? 0,
+      item.note ?? '',
     ]
       .map(cell)
       .join(','),

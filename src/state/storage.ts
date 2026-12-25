@@ -15,6 +15,7 @@ import type {
   Targets,
   TradeRules,
   ValuePoint,
+  WatchedCoin,
 } from '../types/koda'
 import { cleanDate } from '../utils/clean'
 import { checkRpcUrl } from '../utils/validation'
@@ -229,6 +230,14 @@ const isPosition = shape<Position>({
   maxMinutes: optional(isAmount),
   highPriceUsd: optional(isAmount),
   halfSold: optional(isFlag),
+  note: optional(isText),
+})
+
+const isWatched = shape<WatchedCoin>({
+  id: isKey,
+  symbol: isText,
+  fromUsd: isSize,
+  since: isTime,
 })
 
 const isOrder = shape<Order>({
@@ -290,6 +299,7 @@ export const isAppState = shape<AppState>({
   market: optional(oneOf('solana')),
   mode: oneOf('practice', 'live'),
   rpcUrl: (value) => typeof value === 'string' && checkRpcUrl(value) === null,
+  watching: optional(listOf(isWatched)),
   practice: isAccount,
   live: isAccount,
 })
@@ -331,11 +341,14 @@ function repair(saved: unknown): { state: unknown; dropped: number } {
     }
     return next
   }
-  const { rpcUrl } = saved
+  const { rpcUrl, watching } = saved
+  const watched = Array.isArray(watching) ? watching.filter(isWatched) : undefined
+  if (Array.isArray(watching)) dropped += watching.length - watched!.length
   const usable = typeof rpcUrl === 'string' && checkRpcUrl(rpcUrl) === null
   const state = {
     ...saved,
     rpcUrl: usable ? rpcUrl : '',
+    watching: watched,
     practice: fix(saved.practice),
     live: fix(saved.live),
   }

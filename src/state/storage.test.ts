@@ -130,3 +130,13 @@ it.each(['http://rpc.example.com', 'javascript:alert(1)', 'https://a:b@rpc.examp
     expect(loadState().state.rpcUrl).toBe('')
   },
 )
+
+it('keeps notes and watched coins, and leaves out odd ones', () => {
+  const state = createDefaultState()
+  const coin = { id: 'mint', symbol: 'x', fromUsd: 1, since: '2026-12-25T00:00:00Z' }
+  state.watching = [coin, { ...coin, id: 'b', since: 'soon' }]
+  store.set(STORAGE_KEY, JSON.stringify(state))
+  const loaded = loadState()
+  expect(loaded.state.watching).toEqual([coin])
+  expect(loaded.dropped).toBe(1)
+})

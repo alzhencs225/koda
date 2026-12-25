@@ -54,6 +54,7 @@ function OpenTrades({
                   : `with ${position.traderName}`}
                 {targets && <span className="targets">{targets}</span>}
               </p>
+              {position.note && <p className="trade-note">{position.note}</p>}
               <p className="trade-links">
                 <a
                   href={`https://dexscreener.com/solana/${position.coinId}`}

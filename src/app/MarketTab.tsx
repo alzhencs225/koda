@@ -15,6 +15,7 @@ import {
 import BuyDialog from './BuyDialog'
 import type { PickedCoin } from './BuyDialog'
 import LiveScan from './LiveScan'
+import Watchlist from './Watchlist'
 
 interface MarketTabProps {
   mode: Mode
@@ -186,6 +187,8 @@ function MarketTab({ mode, account, linked }: MarketTabProps) {
           </p>
         )}
       </section>
+
+      <Watchlist onOpen={setPicked} />
 
       <LiveScan mode={mode} account={account} />
 

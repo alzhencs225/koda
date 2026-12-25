@@ -679,3 +679,16 @@ function addActivity(account: Account, item: ActivityItem): Account {
     activity: [item, ...account.activity].slice(0, MAX_ACTIVITY),
   }
 }
+
+export const MAX_NOTE = 280
+
+/** Your own words about a trade. An empty note takes it away. */
+export function setNote(account: Account, id: string, text: string): Account {
+  const note = text.trim().slice(0, MAX_NOTE) || undefined
+  return {
+    ...account,
+    positions: account.positions.map((item) =>
+      item.id === id ? { ...item, note } : item,
+    ),
+  }
+}

@@ -128,6 +128,17 @@ export interface Position {
   highPriceUsd?: number
   /** Half was sold at the take profit. The rest never becomes a loss on purpose. */
   halfSold?: boolean
+  /** Why you did it, or what you learned. In your own words. */
+  note?: string
+}
+
+/** A coin you keep an eye on. */
+export interface WatchedCoin {
+  id: string
+  symbol: string
+  /** The price when you added it. */
+  fromUsd: number
+  since: string
 }
 
 export interface ValuePoint {
@@ -189,6 +200,8 @@ export interface AppState {
   mode: Mode
   /** Optional Solana connection to use instead of the public one. */
   rpcUrl: string
+  /** Shared by practice and live. Missing when there never was one. */
+  watching?: WatchedCoin[]
   practice: Account
   live: Account
 }

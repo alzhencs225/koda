@@ -50,6 +50,21 @@ async function rpc<T>(
   return answer.result
 }
 
+/** The first block of the real Solana. Test networks have another one. */
+const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
+
+/** Why a Solana connection cannot be used, or null when it works. */
+export async function checkConnection(rpcUrl: string): Promise<string | null> {
+  try {
+    const genesis = await rpc<unknown>(rpcUrl, 'getGenesisHash', [])
+    return genesis === MAINNET_GENESIS
+      ? null
+      : 'that address answers, but it is not the real solana network.'
+  } catch {
+    return 'that address did not answer koda, so nothing was changed.'
+  }
+}
+
 export interface SignatureInfo {
   signature: string
   err: unknown

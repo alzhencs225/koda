@@ -5,8 +5,10 @@ import type { PriceLine } from '../components/PriceChart'
 import TargetPicker from '../components/TargetPicker'
 import {
   COPY_GAP,
+  MAX_NOTE,
   resultOf,
   saleValue,
+  setNote,
   setTargets,
   targetsOf,
 } from '../engine/account'
@@ -43,6 +45,7 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
     targetsOf(account, position),
   )
   const [selling, setSelling] = useState(false)
+  const [note, setNoteText] = useState(position.note ?? '')
   const [error, setError] = useState<string | null>(null)
 
   const { symbol, sizeUsd, entryPriceUsd } = position
@@ -188,6 +191,30 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
             </fieldset>
           </>
         )}
+        <form
+          className="note-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            updateAccount('practice', (current) =>
+              setNote(current, position.id, note),
+            )
+          }}
+        >
+          <label htmlFor="trade-note">your note</label>
+          <textarea
+            id="trade-note"
+            rows={2}
+            maxLength={MAX_NOTE}
+            placeholder="why this trade, or what you learned"
+            value={note}
+            onChange={(event) => setNoteText(event.target.value)}
+          />
+          {note.trim() !== (position.note ?? '') && (
+            <button type="submit" className="small-button">
+              save note
+            </button>
+          )}
+        </form>
         {error && (
           <p className="error" role="alert">
             {error}

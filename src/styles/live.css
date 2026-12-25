@@ -118,10 +118,20 @@
   list-style: none;
 }
 
+.checks li {
+  position: relative;
+  padding-left: 20px;
+}
+
 .checks li::before {
-  display: inline-block;
-  width: 1.5em;
-  content: '·';
+  position: absolute;
+  top: 0.65em;
+  left: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--mist);
+  content: '';
 }
 
 .fold {
