@@ -19,7 +19,7 @@ function App() {
   if (route.page === 'landing') return <LandingPage />
   if (route.page !== 'app') return <LegalPage kind={route.page} />
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<p className="opening" role="status">opening koda</p>}>
       <AppShell tab={route.tab} coin={route.coin} />
     </Suspense>
   )

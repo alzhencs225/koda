@@ -201,44 +201,6 @@
 
 /* Real money. */
 
-.real-desk {
-  margin-bottom: 28px;
-  padding: 22px 26px;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-large);
-}
-
-.real-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 28px;
-}
-
-.real-head > div:first-child {
-  flex: 1 1 320px;
-}
-
-.real-head h2 {
-  margin: 0 0 4px;
-  font-size: 1.125rem;
-}
-
-.real-head p {
-  color: var(--mist);
-}
-
-.real-head p.error {
-  color: var(--loss);
-}
-
-.real-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .real-list {
   margin-top: 16px;
 }

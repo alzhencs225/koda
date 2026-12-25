@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react'
 import type { ReactNode } from 'react'
 import Wordmark from '../components/Wordmark'
 import SiteFooter from './SiteFooter'
+import { useTitle } from '../utils/useTitle'
 
 // Written in plain words by the maker of koda, not by a lawyer. Change the date
 // below together with the text.
@@ -159,6 +160,7 @@ const PAGES: Record<LegalKind, { title: string; parts: Part[] }> = {
 
 function LegalPage({ kind }: { kind: LegalKind }) {
   const { title, parts } = PAGES[kind]
+  useTitle(`${title} | koda.gg`)
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [kind])

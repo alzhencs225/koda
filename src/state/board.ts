@@ -22,6 +22,15 @@ export interface BoardEntry {
   verdict: Report['verdict']
 }
 
+/** What koda says now, and what older versions called the same results. */
+const VERDICTS = [
+  'no warnings',
+  'has warnings',
+  'too little to judge',
+  'worth a look',
+  'be careful',
+]
+
 const isEntry = (value: unknown): value is BoardEntry => {
   if (typeof value !== 'object' || value === null) return false
   const item = value as Record<string, unknown>
@@ -29,14 +38,13 @@ const isEntry = (value: unknown): value is BoardEntry => {
     typeof item.wallet === 'string' &&
     isSolanaAddress(item.wallet) &&
     cleanDate(item.at) !== null &&
-    typeof item.verdict === 'string' &&
+    VERDICTS.includes(item.verdict as string) &&
     ['coins', 'finished', 'won', 'perCoinPct'].every((key) =>
       Number.isFinite(item[key]),
     )
   )
 }
 
-/** What older versions of koda called the same results. */
 const OLD_NAMES: Record<string, Report['verdict']> = {
   'worth a look': 'no warnings',
   'be careful': 'has warnings',

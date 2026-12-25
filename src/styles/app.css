@@ -849,36 +849,6 @@
 
 /* -------------------------------------------------------------- Traders */
 
-.trader-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 14px;
-  margin-bottom: 12px;
-}
-
-.trader-card {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  gap: 14px;
-  padding: 24px;
-  border-radius: var(--radius-large);
-  background: var(--deep);
-}
-
-.trader-card .face {
-  width: 56px;
-  height: 56px;
-}
-
-.trader-card h3 {
-  font-size: 1.5rem;
-}
-
-.trader-card span,
-.trader-card p {
-  color: var(--mist);
-}
-
 .paste {
   max-width: 620px;
   margin-top: 28px;
@@ -1366,4 +1336,11 @@ section > .error,
   .settings .wallet-bar {
     width: 100%;
   }
+}
+
+/* Only seen on a slow connection. */
+.opening {
+  padding: 30vh 20px;
+  color: var(--mist);
+  text-align: center;
 }

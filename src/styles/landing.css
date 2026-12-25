@@ -104,6 +104,42 @@
   color: var(--mist);
 }
 
+/* On a low laptop screen the text gets smaller, so it stays off the lines. */
+@media (min-width: 760px) and (max-height: 780px) {
+  .hero-text {
+    padding-top: 28px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.75rem, 8.4svh, 4.5rem);
+  }
+
+  .hero-text > p:not(.hero-note) {
+    margin: 14px 0 18px;
+    font-size: 1.0625rem;
+  }
+
+  .lake {
+    top: 27%;
+  }
+
+  .hero-note {
+    margin-top: 10px;
+    font-size: 0.9375rem;
+  }
+}
+
+/* The smallest phones need more room above the lines. */
+@media (max-width: 420px) and (max-height: 740px) {
+  .hero {
+    min-height: 760px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.25rem, 11.5vw, 2.75rem);
+  }
+}
+
 /* ------------------------------------------------------------------ Why */
 
 .why {
@@ -800,14 +836,8 @@
     animation: moon-up 1.8s var(--ease) backwards;
   }
 
-  .moonlight rect,
   .ripples {
     animation: sway 5s ease-in-out infinite alternate;
-  }
-
-  .moonlight rect:nth-child(2) {
-    animation-duration: 3.6s;
-    animation-direction: alternate-reverse;
   }
 
   .demo-feed li {

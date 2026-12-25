@@ -13,6 +13,7 @@ import SafetyPromise from './SafetyPromise'
 import SiteFooter from './SiteFooter'
 import TargetDemo from './TargetDemo'
 import TradeStory from './TradeStory'
+import { useTitle } from '../utils/useTitle'
 
 const WHY =
   'i cannot watch traders all day, so i built something that can. koda follows ones that you pick, copies all the moves that pass your rules, and tells you why it skipped the rest.'
@@ -156,6 +157,7 @@ const COMPARISON = [
 const openIn = (mode: Mode) => () => update((state) => ({ ...state, mode }))
 
 function LandingPage() {
+  useTitle('koda.gg | copy traders, keep your rules')
   // Section links also work when arriving from the app.
   useEffect(() => {
     const id = location.hash.slice(1)

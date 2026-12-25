@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import Wordmark from '../components/Wordmark'
 import {
   openPositions,
@@ -13,6 +13,7 @@ import type { Mode } from '../types/koda'
 import { formatSignedUsd } from '../utils/format'
 import { download } from '../utils/download'
 import type { Tab } from '../utils/useRoute'
+import { useTitle } from '../utils/useTitle'
 import AutopilotTab from './AutopilotTab'
 import LiveDesk from './LiveDesk'
 import LiveGate from './LiveGate'
@@ -70,14 +71,7 @@ function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
 
   // Shows how you are doing in the browser tab while autopilot runs.
   const change = formatSignedUsd(totalValue(account) - STARTING_CASH_USD)
-  useEffect(() => {
-    if (live || !account.autopilot) return
-    const title = document.title
-    document.title = `${change} | koda.gg`
-    return () => {
-      document.title = title
-    }
-  }, [live, account.autopilot, change])
+  useTitle(`${!live && account.autopilot ? change : tab} | koda.gg`)
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
