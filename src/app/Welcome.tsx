@@ -1,15 +1,17 @@
+import { vaultMode } from '../state/vault'
 import type { Account, Mode } from '../types/koda'
 import LiveScan from './LiveScan'
+import TraderFinder from './TraderFinder'
 import TraderPicker from './TraderPicker'
 
 const TEXT = {
   practice: {
-    title: 'who do you want to copy?',
-    body: 'pick one to start. you choose how much to spend and when to sell, then autopilot takes over. you start with $1,000.',
+    title: 'the real market. pretend money.',
+    body: 'you get a pretend $1,000 to trade real solana coins at real prices. pick a coin below, or paste the address of a wallet to copy. nothing you do here costs money.',
   },
   live: {
-    title: 'copy a real wallet, live.',
-    body: 'koda watches the wallet on solana and mirrors its trades at real prices. you start with $1,000 of paper money. no wallet in mind? pick a coin below and see who is buying it.',
+    title: 'who do you want to copy?',
+    body: 'paste the address of a solana wallet. no wallet in mind? pick a coin below and see who is buying it. then start autopilot, and approve each trade in your own wallet.',
   },
 }
 
@@ -24,7 +26,14 @@ function Welcome({ mode, account }: { mode: Mode; account: Account }) {
       <section>
         <TraderPicker mode={mode} follows={[]} startsAutopilot />
       </section>
-      {mode === 'live' && <LiveScan account={account} />}
+      <TraderFinder mode={mode} follows={[]} startsAutopilot />
+      <LiveScan mode={mode} account={account} />
+      {mode === 'practice' && vaultMode() === 'device' && (
+        <p className="fine">
+          want to lock your trades? <a href="#/app/settings">make a koda account</a>{' '}
+          with a username and 12 words. you do not need one.
+        </p>
+      )}
     </>
   )
 }

@@ -304,3 +304,223 @@
   color: var(--ink);
   font: inherit;
 }
+
+/* Passwords and the lock screen. */
+
+.password-form,
+.password-form label {
+  display: grid;
+  gap: 10px;
+}
+
+.password-form {
+  gap: 18px;
+}
+
+.password-form input:not([type='checkbox']),
+.password-form textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--night);
+  color: var(--ink);
+  font: inherit;
+}
+
+.dialog-note {
+  margin-bottom: 20px;
+  color: var(--mist);
+}
+
+.lock-screen {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 26px;
+  width: min(440px, 100% - 40px);
+  min-height: 100svh;
+  margin-inline: auto;
+}
+
+.lock-screen .password-form {
+  width: 100%;
+}
+
+.lock-forgot {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  color: var(--mist);
+}
+
+/* The safety promise on the website. */
+
+.safety ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px 56px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.safety li {
+  padding-top: 22px;
+  border-top: 2px solid var(--gain);
+}
+
+.safety li p {
+  margin-top: 8px;
+  color: var(--mist);
+}
+
+.safety-limits {
+  max-width: 68ch;
+  margin-top: 40px;
+  color: var(--mist);
+}
+
+@media (max-width: 760px) {
+  .safety ul {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
+/* The 12 words of a koda account. */
+
+.word-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 18px 18px 18px 38px;
+  border-radius: 14px;
+  background: var(--night);
+  font-weight: 600;
+  list-style: decimal;
+}
+
+.word-grid li::marker {
+  color: var(--mist);
+  font-weight: 400;
+}
+
+.word-grid li {
+  margin-right: 18px;
+}
+
+.password-form textarea {
+  padding-block: 12px;
+  resize: vertical;
+}
+
+.password-form .agree-line {
+  display: flex;
+}
+
+@media (max-width: 480px) {
+  .word-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The steps before live mode opens. */
+
+.gate {
+  display: grid;
+  gap: 32px;
+  max-width: 620px;
+  margin: 0;
+  padding: 0;
+  counter-reset: gate;
+  list-style: none;
+}
+
+.gate li {
+  padding-left: 48px;
+  counter-increment: gate;
+}
+
+.gate li h2::before {
+  content: counter(gate);
+  float: left;
+  margin-left: -48px;
+  color: var(--moon);
+}
+
+.gate li > p {
+  margin: 8px 0 14px;
+  color: var(--mist);
+}
+
+/* ------------------------------------------------- Reports and the finder */
+
+.report {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.report-verdict {
+  width: fit-content;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--raised);
+  font-weight: 650;
+}
+
+.report-verdict[data-verdict='worth a look'] {
+  background: var(--gain);
+  color: var(--night);
+}
+
+.report-verdict[data-verdict='be careful'] {
+  background: var(--moon);
+  color: var(--night);
+}
+
+.report-wait {
+  display: grid;
+  gap: 8px;
+  color: var(--mist);
+}
+
+.report-wait progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--moon);
+}
+
+.finder ol {
+  margin-top: 16px;
+}
+
+.finder ol > li {
+  display: block;
+  padding-block: 14px;
+}
+
+.found {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.found p:not(.amount) {
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 680px) {
+  .found {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .found .row-buttons {
+    grid-column: 1 / -1;
+  }
+}

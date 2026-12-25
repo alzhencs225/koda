@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { createAccount } from '../engine/account'
+import { createLiveAccount } from '../engine/livePlan'
 import type { Account, AppState, Mode } from '../types/koda'
 import { loadState, saveState, STORAGE_KEY } from './storage'
+import { onVaultChange, onVaultFail } from './vault'
 
 interface Snapshot {
   state: AppState
@@ -12,6 +14,7 @@ interface Snapshot {
 
 let snapshot: Snapshot = { ...loadState(), saveFailed: false }
 const listeners = new Set<() => void>()
+let diskFailed = false
 
 function publish(next: Snapshot) {
   snapshot = next
@@ -22,7 +25,8 @@ function publish(next: Snapshot) {
 export function update(change: (state: AppState) => AppState) {
   const state = change(snapshot.state)
   if (state === snapshot.state) return
-  publish({ ...snapshot, state, saveFailed: !saveState(state) })
+  const saveFailed = !saveState(state) || diskFailed
+  publish({ ...snapshot, state, saveFailed })
 }
 
 export function updateAccount(
@@ -37,16 +41,22 @@ export function updateAccount(
 
 // Another koda tab saved something. Show the same thing here, so the two never
 // overwrite each other with old data.
-addEventListener('storage', (event) => {
-  if (event.key !== STORAGE_KEY && event.key !== null) return
+onVaultChange((name) => {
+  if (name !== STORAGE_KEY) return
   const loaded = loadState()
   if (!loaded.damaged) publish({ ...snapshot, ...loaded })
+})
+
+onVaultFail((failed) => {
+  diskFailed = failed
+  publish({ ...snapshot, saveFailed: failed })
 })
 
 /** Starts one account over. The other mode and the settings stay. */
 export function resetAccount(mode: Mode) {
   snapshot = { ...snapshot, damaged: false }
-  update((state) => ({ ...state, [mode]: createAccount() }))
+  const fresh = mode === 'live' ? createLiveAccount() : createAccount()
+  update((state) => ({ ...state, [mode]: fresh }))
 }
 
 export function getState(): AppState {

@@ -1,10 +1,16 @@
 import { openPositions, resultOf, saleValue } from '../engine/account'
 import type { Account } from '../types/koda'
-import { formatSignedUsd } from '../utils/format'
+import { formatSignedUsd, toneOf } from '../utils/format'
 
 interface Row {
   label: string
   value: number
+}
+
+interface Finished {
+  symbol: string
+  traderName: string
+  result: number
 }
 
 function addUp(rows: Row[]): Row[] {
@@ -27,6 +33,18 @@ function resultsByTrader(account: Account): Row[] {
         : (resultOf(position) ?? 0),
     })),
   )
+}
+
+/** Every finished trade, best result first. */
+function finishedTrades(account: Account): Finished[] {
+  return account.positions
+    .flatMap((position) => {
+      const result = resultOf(position)
+      if (result === null) return []
+      const { symbol, traderName } = position
+      return [{ symbol, traderName, result }]
+    })
+    .sort((a, b) => b.result - a.result)
 }
 
 function skipReasons(account: Account): Row[] {
@@ -76,9 +94,23 @@ function CountBars({ rows }: { rows: Row[] }) {
   )
 }
 
+function TradeLine({ label, trade }: { label: string; trade: Finished }) {
+  return (
+    <li>
+      <span>{label}</span>
+      <strong>{trade.symbol}</strong>
+      <span>with {trade.traderName}</span>
+      <b className={toneOf(trade.result)}>{formatSignedUsd(trade.result)}</b>
+    </li>
+  )
+}
+
 function Insights({ account }: { account: Account }) {
   const results = resultsByTrader(account)
   const skips = skipReasons(account)
+  const finished = finishedTrades(account)
+  const best = finished[0]
+  const worst = finished[finished.length - 1]
 
   return (
     <div className="split">
@@ -100,6 +132,17 @@ function Insights({ account }: { account: Account }) {
           <p className="empty">nothing skipped yet.</p>
         ) : (
           <CountBars rows={skips} />
+        )}
+      </section>
+      <section className="panel wide">
+        <h2>best and worst</h2>
+        {finished.length < 2 ? (
+          <p className="empty">shows up after two finished trades.</p>
+        ) : (
+          <ul className="highlights">
+            <TradeLine label="best" trade={best} />
+            <TradeLine label="worst" trade={worst} />
+          </ul>
         )}
       </section>
     </div>

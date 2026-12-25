@@ -1,7 +1,9 @@
+import { tokenAccountOf } from './addresses'
 import { checkSwap } from './checkSwap'
 import { SOL_MINT } from './readTrades'
 import type { SolanaTransaction } from './readTrades'
-import { fetchQuotes, getJson } from './services'
+import { fetchQuotes, getJson, TOKEN_PROGRAM } from './services'
+import type { MintFacts } from './services'
 
 // Prepares real trades through Jupiter. This file never signs or sends: only
 // your own wallet can do that, after you approve it there. koda takes no fee.
@@ -15,6 +17,12 @@ const SELL_SLIPPAGE_BPS = 500
 export const MAX_IMPACT_PCT = 5
 /** The most to pay so the trade is handled quickly, in lamports. */
 const MAX_TIP_LAMPORTS = 1_000_000
+/**
+ * How much worse than the market price a quote may be. The market price comes
+ * from another service, so one bad answer cannot cost you much.
+ */
+const MAX_BUY_GAP = 0.1
+const MAX_SELL_GAP = 0.25
 
 interface JupiterQuote {
   outAmount?: string
@@ -33,6 +41,7 @@ export interface SwapQuote {
   impactPct: number
   /** The exchanges the trade goes through. */
   route: string[]
+  slippageBps: number
   /** The untouched answer, which Jupiter needs back for the next step. */
   answer: JupiterQuote
 }
@@ -40,7 +49,11 @@ export interface SwapQuote {
 const isCount = (text: string | undefined): text is string =>
   text !== undefined && /^[1-9]\d*$/.test(text)
 
-export function readQuote(answer: JupiterQuote, amountIn: string): SwapQuote {
+export function readQuote(
+  answer: JupiterQuote,
+  amountIn: string,
+  slippageBps: number,
+): SwapQuote {
   const { outAmount, otherAmountThreshold } = answer
   if (!isCount(outAmount) || !isCount(otherAmountThreshold)) {
     throw new Error('nobody trades this coin right now')
@@ -59,7 +72,34 @@ export function readQuote(answer: JupiterQuote, amountIn: string): SwapQuote {
         ),
       ),
     ],
+    slippageBps,
     answer,
+  }
+}
+
+/**
+ * Compares a quote with the market price. Buys need a known price. Sales go on
+ * without one, so you are never stuck with a coin.
+ */
+export function checkPrice(
+  quote: SwapQuote,
+  side: 'buy' | 'sell',
+  decimals: number,
+  coinPriceUsd: number | undefined,
+  solPriceUsd: number,
+) {
+  if (!coinPriceUsd) {
+    if (side === 'sell') return
+    throw new Error('this coin has no known market price')
+  }
+  const coins = (raw: string) => (Number(raw) / 10 ** decimals) * coinPriceUsd
+  const sol = (raw: string) => (Number(raw) / LAMPORTS) * solPriceUsd
+  const [paid, received, gap] =
+    side === 'buy'
+      ? [sol(quote.amountIn), coins(quote.amountOut), MAX_BUY_GAP]
+      : [coins(quote.amountIn), sol(quote.amountOut), MAX_SELL_GAP]
+  if (received < paid * (1 - gap)) {
+    throw new Error('this price is much worse than the market price')
   }
 }
 
@@ -76,7 +116,7 @@ async function fetchQuote(
     slippageBps: String(slippageBps),
   })
   const answer = await getJson(`${SWAP_API}/quote?${query}`)
-  return readQuote(answer as JupiterQuote, amount)
+  return readQuote(answer as JupiterQuote, amount, slippageBps)
 }
 
 export async function fetchSolPrice(): Promise<number> {
@@ -101,7 +141,14 @@ export async function buildSwap(
   quote: SwapQuote,
   wallet: string,
   side: 'buy' | 'sell',
+  mint: string,
+  { decimals, tokenProgram }: MintFacts,
 ): Promise<Uint8Array> {
+  // Look these up again here, so nothing depends on an older answer.
+  const prices = await fetchQuotes([SOL_MINT, mint])
+  const solPrice = prices[SOL_MINT]?.priceUsd
+  if (!solPrice) throw new Error('no price for sol right now')
+  checkPrice(quote, side, decimals, prices[mint]?.priceUsd, solPrice)
   if (side === 'buy' && quote.impactPct > MAX_IMPACT_PCT) {
     throw new Error(
       `this trade alone would move the price ${quote.impactPct.toFixed(1)}%`,
@@ -130,11 +177,19 @@ export async function buildSwap(
   const transaction = Uint8Array.from(atob(answer.swapTransaction), (letter) =>
     letter.charCodeAt(0),
   )
+  const [solAccount, coinAccount] = await Promise.all([
+    tokenAccountOf(wallet, SOL_MINT, TOKEN_PROGRAM),
+    tokenAccountOf(wallet, mint, tokenProgram),
+  ])
   try {
     checkSwap(transaction, {
       wallet,
+      solAccount,
+      fromAccount: side === 'buy' ? solAccount : coinAccount,
+      toAccount: side === 'buy' ? coinAccount : solAccount,
       amountIn: BigInt(quote.amountIn),
-      paysWithSol: side === 'buy',
+      amountOut: BigInt(quote.amountOut),
+      slippageBps: quote.slippageBps,
     })
   } catch (error) {
     throw new Error(

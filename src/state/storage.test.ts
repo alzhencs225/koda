@@ -7,15 +7,16 @@ import {
   saveState,
   STORAGE_KEY,
 } from './storage'
+import { vault } from './vault'
 
 const store = new Map<string, string>()
 
 beforeEach(() => {
   store.clear()
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-  })
+  vi.spyOn(vault, 'getItem').mockImplementation((key) => store.get(key) ?? null)
+  vi.spyOn(vault, 'setItem').mockImplementation(
+    (key, value) => void store.set(key, value),
+  )
 })
 
 it('starts from the defaults on a first visit', () => {
@@ -45,7 +46,7 @@ it('restores a used state exactly', () => {
 
 it.each([
   ['broken text', '{oops'],
-  ['the wrong shape', '{"version":4}'],
+  ['the wrong shape', '{"version":6}'],
   ['null', 'null'],
   ['an unknown version', JSON.stringify({ ...createDefaultState(), version: 9 })],
   ['a bad account', JSON.stringify({ ...createDefaultState(), live: {} })],
@@ -55,10 +56,24 @@ it.each([
 })
 
 it('reports a failed save instead of crashing', () => {
-  vi.stubGlobal('localStorage', {
-    setItem: () => {
-      throw new Error('full')
-    },
+  vi.spyOn(vault, 'setItem').mockImplementation(() => {
+    throw new Error('full')
   })
   expect(saveState(createDefaultState())).toBe(false)
+})
+
+it('keeps your trades when an older version saved them', () => {
+  const { practice, live, ...rest } = createDefaultState()
+  const old = (account: typeof practice) => {
+    const { neverBuy: _list, rules, ...others } = account
+    const { lossStreak: _a, cooldown: _b, skipUnsafe: _c, ...known } = rules
+    return { ...others, cashUsd: 777, rules: known }
+  }
+  const saved = { ...rest, version: 4, practice: old(practice), live: old(live) }
+  store.set('koda_state_v4', JSON.stringify(saved))
+  const { state, damaged } = loadState()
+  expect(damaged).toBe(false)
+  expect(state.practice.cashUsd).toBe(777)
+  expect(state.practice.rules).toEqual(practice.rules)
+  expect(state.practice.neverBuy).toEqual([])
 })

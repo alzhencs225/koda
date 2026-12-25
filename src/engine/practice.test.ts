@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Follow } from '../types/koda'
+import type { Account, Follow, Position } from '../types/koda'
 import {
   COPY_GAP,
   copySize,
   createAccount,
+  losingStreak,
   lossToday,
   openPositions,
   removeFollow,
@@ -241,4 +242,36 @@ describe('waiting for traders to agree', () => {
     const later = '2026-01-02T13:00:01.000Z'
     expect(buy(buy(ready, OTIS, 'a'), PIP, 'b', later).positions).toEqual([])
   })
+})
+
+const finished = (id: string, exitPriceUsd: number): Position => ({
+  id,
+  followId: OTIS.id,
+  traderName: 'otis',
+  coinId: 'biscuit',
+  symbol: 'biscuit',
+  openedAt: NOW,
+  sizeUsd: 50,
+  entryPriceUsd: 1,
+  exitPriceUsd,
+  closedAt: NOW,
+})
+
+describe('losing streak', () => {
+  it('counts losses since the last win', () => {
+    const positions = [finished('c', 0.5), finished('b', 0.5), finished('a', 2)]
+    expect(losingStreak({ ...start(), positions }, NOW)).toBe(2)
+  })
+
+  it('stops buying once the streak is reached', () => {
+    const rules = { ...DEFAULT_RULES, lossStreak: { on: true, amount: 2 } }
+    const positions = [finished('b', 0.9), finished('a', 0.9)]
+    const account = run({ ...start(), rules, positions }, 1)
+    expect(texts(account)).toEqual(['you had 2 losing trades in a row'])
+  })
+})
+
+it('never buys a coin on your list', () => {
+  const account = run({ ...start(), neverBuy: ['biscuit'] }, 1)
+  expect(texts(account)).toEqual(['biscuit is on your never buy list'])
 })

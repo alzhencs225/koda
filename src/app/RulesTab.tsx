@@ -1,3 +1,4 @@
+import NeverBuy from './NeverBuy'
 import { useState } from 'react'
 import RuleRow from '../components/RuleRow'
 import Switch from '../components/Switch'
@@ -97,6 +98,14 @@ function RulesTab({ mode, account }: RulesTabProps) {
               />
               <p>skip coins you already hold</p>
             </div>
+            <div className="rule">
+              <Switch
+                label="skip coins whose maker can freeze or create them"
+                checked={rules.skipUnsafe}
+                onChange={(skipUnsafe) => apply({ ...rules, skipUnsafe })}
+              />
+              <p>skip coins whose maker can freeze them or create more</p>
+            </div>
           </div>
           {waitsForever && (
             <p className="error" role="status">
@@ -137,6 +146,8 @@ function RulesTab({ mode, account }: RulesTabProps) {
           </p>
         </section>
       </div>
+
+      <NeverBuy mode={mode} coins={account.neverBuy} />
     </>
   )
 }

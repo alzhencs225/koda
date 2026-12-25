@@ -271,7 +271,7 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   margin: 0;
   border-top: 1px solid var(--line);
 }
@@ -349,6 +349,26 @@
 
 .results li {
   grid-template-columns: minmax(0, 6em) 1fr auto;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.highlights li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-block: 10px;
+}
+
+.highlights span {
+  color: var(--mist);
+}
+
+.highlights b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .bar-track {
@@ -528,7 +548,6 @@
 
 .targets {
   margin-left: 10px;
-  white-space: nowrap;
 }
 
 .trades-foot {
@@ -1150,8 +1169,12 @@ section > .error,
     left: 20px;
   }
 
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .stats > div {
-    padding: 14px;
+    padding: 14px 20px;
   }
 
   .stats dd {

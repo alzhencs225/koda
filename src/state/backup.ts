@@ -1,9 +1,38 @@
+import { upgradeMarket } from '../engine/livePlan'
 import type { AppState } from '../types/koda'
-import { isAppState } from './storage'
+import { isSealed, seal, unseal } from './seal'
+import { fillIn, isAppState } from './storage'
+
+const LABEL = 'koda backup'
 
 /** The rpc address stays out, because it can contain a private key. */
 export function makeBackup(state: AppState): string {
   return JSON.stringify({ ...state, rpcUrl: '' })
+}
+
+/** The same, but only your password can open it. */
+export async function lockBackup(
+  state: AppState,
+  password: string,
+): Promise<string> {
+  return JSON.stringify(await seal(makeBackup(state), password, LABEL))
+}
+
+export function isLockedBackup(text: string): boolean {
+  try {
+    return isSealed(JSON.parse(text))
+  } catch {
+    return false
+  }
+}
+
+/** Null when the password is wrong or the file was changed. */
+export async function unlockBackup(
+  text: string,
+  password: string,
+): Promise<string | null> {
+  const parsed: unknown = JSON.parse(text)
+  return isSealed(parsed) ? unseal(parsed, password, LABEL) : null
 }
 
 /**
@@ -13,15 +42,16 @@ export function makeBackup(state: AppState): string {
 export function readBackup(text: string, rpcUrl: string): AppState | null {
   let parsed: unknown
   try {
-    parsed = JSON.parse(text)
+    parsed = fillIn(JSON.parse(text))
   } catch {
     return null
   }
   if (!isAppState(parsed)) return null
+  const state = upgradeMarket(parsed)
   return {
-    ...parsed,
+    ...state,
     rpcUrl,
-    practice: { ...parsed.practice, autopilot: false },
-    live: { ...parsed.live, autopilot: false },
+    practice: { ...state.practice, autopilot: false },
+    live: { ...state.live, autopilot: false },
   }
 }

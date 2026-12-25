@@ -41,6 +41,8 @@ export interface WalletTrade {
   tokenAmount: number
   /** Null when they swapped one coin for another, with no money involved. */
   paidUsd: number | null
+  /** For sales: how much of what they had, from 0 to 1. */
+  share?: number
 }
 
 function tokenChanges(
@@ -74,6 +76,11 @@ export function readTrades(
     index === -1 ? 0 : meta.postBalances[index] - meta.preBalances[index]
   let moneyUsd = (lamports / 1e9) * solPriceUsd
 
+  const hadBefore = (mint: string) =>
+    (meta.preTokenBalances ?? [])
+      .filter((item) => item.mint === mint && item.owner === wallet)
+      .reduce((sum, item) => sum + Number(item.uiTokenAmount.uiAmountString ?? 0), 0)
+
   const coins: { mint: string; change: number }[] = []
   for (const [mint, change] of tokenChanges(meta, wallet)) {
     if (mint === SOL_MINT) moneyUsd += change * solPriceUsd
@@ -97,6 +104,7 @@ export function readTrades(
         mint,
         tokenAmount: Math.abs(change),
         paidUsd: hasMoney ? Math.abs(moneyUsd) : null,
+        ...(!isBuy && { share: Math.min(1, -change / hadBefore(mint)) }),
       },
     ]
   })

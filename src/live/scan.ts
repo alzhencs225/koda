@@ -100,37 +100,18 @@ interface Saved {
   answer: unknown
 }
 
-const KEY = 'koda_scan_'
+const answers = new Map<string, Saved>()
 const waiting = new Map<string, Promise<unknown>>()
 
-/** Answers survive a reload, so refreshing the page costs no requests. */
+/** Kept in memory only, because it shows which coins you looked at. */
 function recall(path: string): Saved | null {
-  try {
-    const saved = JSON.parse(
-      sessionStorage.getItem(KEY + path) ?? 'null',
-    ) as Saved | null
-    return saved && Date.now() - saved.at < STALE_MS ? saved : null
-  } catch {
-    // Storage is blocked, or this is the bot, which has none.
-    return null
-  }
+  const saved = answers.get(path)
+  return saved && Date.now() - saved.at < STALE_MS ? saved : null
 }
 
 function remember(path: string, answer: unknown) {
-  try {
-    // Old charts pile up otherwise.
-    for (const key of Object.keys(sessionStorage)) {
-      if (key.startsWith(KEY) && !recall(key.slice(KEY.length))) {
-        sessionStorage.removeItem(key)
-      }
-    }
-    sessionStorage.setItem(
-      KEY + path,
-      JSON.stringify({ at: Date.now(), answer }),
-    )
-  } catch {
-    // Full or blocked. The next question is simply asked again.
-  }
+  for (const old of answers.keys()) if (!recall(old)) answers.delete(old)
+  answers.set(path, { at: Date.now(), answer })
 }
 
 async function ask<T>(path: string): Promise<T> {
@@ -289,6 +270,26 @@ export function readBuyers(answer: { data?: TradeAnswer[] }): Buyer[] {
     })
   }
   return [...buyers.values()].sort((a, b) => b.spentUsd - a.spentUsd)
+}
+
+export interface PoolTrade {
+  wallet: string
+  side: 'buy' | 'sell'
+  usd: number
+}
+
+/** The latest trades of one market, from everyone. */
+export function readPoolTrades(answer: { data?: TradeAnswer[] }): PoolTrade[] {
+  return (answer.data ?? []).flatMap(({ attributes }) => {
+    const { kind, tx_from_address: wallet } = attributes
+    const usd = toNumber(attributes.volume_in_usd)
+    if ((kind !== 'buy' && kind !== 'sell') || !wallet || usd === null) return []
+    return [{ wallet, side: kind, usd }]
+  })
+}
+
+export async function fetchTrades(pool: string): Promise<PoolTrade[]> {
+  return readPoolTrades(await ask(`pools/${pool}/trades`))
 }
 
 export async function fetchBuyers(pool: string): Promise<Buyer[]> {

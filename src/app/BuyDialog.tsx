@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import AmountChips from '../components/AmountChips'
 import Dialog from '../components/Dialog'
-import PriceChart from '../components/PriceChart'
 import TargetPicker from '../components/TargetPicker'
 import {
   buyCoin,
@@ -11,16 +10,19 @@ import {
   openPositions,
   withPrice,
 } from '../engine/account'
+import { checkRealBuy } from '../engine/realPlan'
 import { checkCoinRules } from '../engine/rules'
+import { buyOwn } from '../live/liveWallet'
 import { fetchQuotes } from '../live/services'
 import type { CoinQuote } from '../live/services'
+import { useBook } from '../state/realBook'
 import { updateAccount } from '../state/store'
 import type { Account, Mode, Targets } from '../types/koda'
 import { formatCompactUsd, formatPrice, formatUsd } from '../utils/format'
 import { parseAmount } from '../utils/validation'
 import CoinFacts from './CoinFacts'
 import LiveChart from './LiveChart'
-import RealTicket from './RealTicket'
+import RealQuote from './RealQuote'
 
 export interface PickedCoin {
   id: string
@@ -36,11 +38,15 @@ interface BuyDialogProps {
   onClose: () => void
 }
 
-const SIZES = [25, 50, 100]
+const SIZES = { practice: [25, 50, 100], live: [2, 5, 10] }
 
 /** Buy a coin yourself, with the same targets a copied trade can have. */
 function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
-  const [size, setSize] = useState('50')
+  const book = useBook()
+  const [openedAt] = useState(() => new Date().toISOString())
+  const [size, setSize] = useState(
+    mode === 'live' ? String(book.maxTradeUsd) : '50',
+  )
   const [targets, setTargets] = useState<Targets | null>({
     takeProfitPct: 0,
     stopLossPct: 50,
@@ -51,10 +57,16 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
   const known = account.coins[coin.id]
   const quote = known ?? coin.quote
   const amount = parseAmount(size)
+  const limit =
+    mode === 'live' && amount !== null
+      ? checkRealBuy(book, amount, openedAt)
+      : null
   const problem =
     amount === null
       ? 'type an amount in dollars.'
-      : checkOwnBuy(account, amount)
+      : limit
+        ? `${limit}.`
+        : checkOwnBuy(account, amount)
   const held = openPositions(account).filter((item) => item.coinId === coin.id)
 
   // Only the rules about the coin itself. There is no trader in this buy.
@@ -68,15 +80,22 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
     if (problem || amount === null || !targets) return
     setBuying(true)
     setError(null)
+    if (mode === 'live') {
+      try {
+        await buyOwn(coin.id, quote.symbol, amount, targets)
+        onClose()
+      } catch (reason) {
+        setError(`${(reason as Error).message.toLowerCase()}.`)
+        setBuying(false)
+      }
+      return
+    }
     try {
-      const fresh =
-        mode === 'live' ? (await fetchQuotes([coin.id]))[coin.id] : quote
+      const fresh = (await fetchQuotes([coin.id]))[coin.id]
       if (!fresh) throw new Error('no price')
       const now = new Date().toISOString()
-      updateAccount(mode, (current) => {
-        const before = current.coins[coin.id]
-        const next =
-          mode === 'practice' && before ? before : withPrice(before, fresh)
+      updateAccount('practice', (current) => {
+        const next = withPrice(current.coins[coin.id], fresh)
         return buyCoin(
           { ...current, coins: { ...current.coins, [coin.id]: next } },
           `own-${crypto.randomUUID()}`,
@@ -110,21 +129,17 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             <dd>{orUnknown(quote.liquidityUsd)}</dd>
           </div>
         </dl>
-        {mode === 'live' ? (
-          <LiveChart
-            mint={coin.id}
-            pool={coin.pool}
-            label={`${quote.symbol} price`}
-          />
-        ) : (
-          known &&
-          known.trail.length > 1 && (
-            <PriceChart prices={known.trail} label={`${quote.symbol} price`} />
-          )
-        )}
-        {mode === 'live' && (
-          <CoinFacts account={account} mint={coin.id} pool={coin.pool} />
-        )}
+        <LiveChart
+          mint={coin.id}
+          pool={coin.pool}
+          label={`${quote.symbol} price`}
+        />
+        <CoinFacts
+          mode={mode}
+          account={account}
+          mint={coin.id}
+          pool={coin.pool}
+        />
 
         {warnings.length > 0 && (
           <div className="heads-up">
@@ -143,7 +158,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
           <AmountChips
             unit="$"
             label="amount in dollars"
-            options={SIZES}
+            options={SIZES[mode]}
             value={size}
             invalid={problem !== null}
             onChange={setSize}
@@ -164,17 +179,20 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
           <legend>sell on its own at</legend>
           <TargetPicker
             start={{ takeProfitPct: 0, stopLossPct: 50 }}
+            wholeOnly={mode === 'live'}
             onChange={setTargets}
           />
         </fieldset>
 
         <p className="fine">
-          you pay {COPY_GAP * 100}% over the price, because buying moves it.{' '}
+          {mode === 'live'
+            ? 'this is real money. your wallet opens, and nothing is bought until you approve it there. '
+            : `this is pretend money at the real price. you pay ${COPY_GAP * 100}% more, because buying moves it. `}
           {!account.autopilot &&
-            'autopilot is paused, so prices and targets stand still until you start it.'}
+            'autopilot is paused, so it only sells at your targets once you start it.'}
         </p>
         {mode === 'live' && (
-          <RealTicket
+          <RealQuote
             mint={coin.id}
             symbol={quote.symbol}
             amountUsd={amount}
@@ -195,8 +213,10 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             disabled={buying || problem !== null || !targets}
           >
             {buying
-              ? 'getting the price'
-              : `${mode === 'live' ? 'paper buy' : 'buy'} ${problem || amount === null ? '' : formatUsd(amount)}`}
+              ? mode === 'live'
+                ? 'look at your wallet'
+                : 'getting the price'
+              : `${mode === 'live' ? 'buy with real money,' : 'buy'} ${problem || amount === null ? '' : formatUsd(amount)}`}
           </button>
         </div>
       </form>

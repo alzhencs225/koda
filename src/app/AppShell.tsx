@@ -1,19 +1,28 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import Wordmark from '../components/Wordmark'
-import { STARTING_CASH_USD, totalValue } from '../engine/account'
+import {
+  openPositions,
+  STARTING_CASH_USD,
+  totalValue,
+} from '../engine/account'
+import { addressOf, canTrade, useConnection } from '../live/wallet'
+import { useBook } from '../state/realBook'
 import { resetAccount, update, useKoda } from '../state/store'
 import type { Mode } from '../types/koda'
 import { formatSignedUsd } from '../utils/format'
 import type { Tab } from '../utils/useRoute'
 import AutopilotTab from './AutopilotTab'
+import LiveDesk from './LiveDesk'
+import LiveGate from './LiveGate'
 import MarketTab from './MarketTab'
-import RealDesk from './RealDesk'
 import RulesTab from './RulesTab'
 import SettingsTab from './SettingsTab'
 import Toast from './Toast'
 import TradersTab from './TradersTab'
 import { useTradeAlerts } from './useAlerts'
 import { useAutopilot } from './useAutopilot'
+import { useBalance } from './useBalance'
+import { usePrices } from './usePrices'
 import { useRealAutopilot } from './useRealAutopilot'
 import Welcome from './Welcome'
 
@@ -23,24 +32,38 @@ const MODES: Mode[] = ['practice', 'live']
 function AppShell({ tab }: { tab: Tab }) {
   const { state, damaged, saveFailed } = useKoda()
   const { mode } = state
-  const account = state[mode]
-  const [speed, setSpeed] = useState(1)
-  const liveStatus = useAutopilot(mode, account.autopilot, speed)
-
   const real = useRealAutopilot()
+  const connection = useConnection()
+  const { agreed } = useBook()
+  const linked = agreed && canTrade(connection)
+  const live = mode === 'live'
+  // Live is never on by itself, whatever was saved.
+  const account = live ? { ...state.live, autopilot: real.on } : state.practice
 
-  useTradeAlerts(state.live.activity[0])
+  // Real trades go on while you look at practice. Practice waits its turn.
+  const practiceStatus = useAutopilot(
+    'practice',
+    !live && state.practice.autopilot,
+  )
+  const liveStatus = useAutopilot('live', real.on)
+  const wallet = useBalance(addressOf(connection), linked && live)
+  usePrices(
+    mode,
+    !account.autopilot && openPositions(account).length > 0 && (!live || linked),
+  )
+
+  useTradeAlerts(mode, account.activity[0])
 
   // Shows how you are doing in the browser tab while autopilot runs.
   const change = formatSignedUsd(totalValue(account) - STARTING_CASH_USD)
   useEffect(() => {
-    if (!account.autopilot) return
+    if (live || !account.autopilot) return
     const title = document.title
     document.title = `${change} | koda.gg`
     return () => {
       document.title = title
     }
-  }, [account.autopilot, change])
+  }, [live, account.autopilot, change])
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -97,28 +120,35 @@ function AppShell({ tab }: { tab: Tab }) {
       )}
 
       <main className="app-main" key={mode}>
-        {tab === 'autopilot' && mode === 'live' && (
-          <RealDesk
-            real={real}
-            autopilot={account.autopilot}
-            checkedAt={liveStatus.checkedAt}
-          />
+        {live && !linked && tab !== 'settings' ? (
+          <LiveGate />
+        ) : (
+          <>
+            {tab === 'autopilot' &&
+              (live ? (
+                <>
+                  <LiveDesk
+                    account={account}
+                    real={real}
+                    wallet={wallet}
+                    status={liveStatus}
+                  />
+                  {isNew && <Welcome mode={mode} account={account} />}
+                </>
+              ) : isNew ? (
+                <Welcome mode={mode} account={account} />
+              ) : (
+                <AutopilotTab
+                  mode={mode}
+                  account={account}
+                  status={practiceStatus}
+                />
+              ))}
+            {tab === 'market' && <MarketTab mode={mode} account={account} />}
+            {tab === 'traders' && <TradersTab mode={mode} account={account} />}
+            {tab === 'rules' && <RulesTab mode={mode} account={account} />}
+          </>
         )}
-        {tab === 'autopilot' &&
-          (isNew ? (
-            <Welcome mode={mode} account={account} />
-          ) : (
-            <AutopilotTab
-              mode={mode}
-              account={account}
-              status={liveStatus}
-              speed={speed}
-              onSpeed={setSpeed}
-            />
-          ))}
-        {tab === 'market' && <MarketTab mode={mode} account={account} />}
-        {tab === 'traders' && <TradersTab mode={mode} account={account} />}
-        {tab === 'rules' && <RulesTab mode={mode} account={account} />}
         {tab === 'settings' && (
           <SettingsTab mode={mode} rpcUrl={state.rpcUrl} />
         )}

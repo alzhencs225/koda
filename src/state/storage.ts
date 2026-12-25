@@ -1,4 +1,6 @@
 import { createAccount } from '../engine/account'
+import { createLiveAccount, upgradeMarket } from '../engine/livePlan'
+import { DEFAULT_RULES } from '../engine/rules'
 import type {
   Account,
   ActivityItem,
@@ -12,17 +14,23 @@ import type {
   TradeRules,
   ValuePoint,
 } from '../types/koda'
+import { vault } from './vault'
 
-export const STORAGE_KEY = 'koda_state_v4'
-export const STATE_VERSION = 4
+export const STORAGE_KEY = 'koda_state_v6'
+export const STATE_VERSION = 6
+
+/** Where older versions of koda saved the same things. */
+const OLD_KEYS = ['koda_state_v5', 'koda_state_v4']
+const OLDEST_VERSION = 4
 
 export function createDefaultState(): AppState {
   return {
     version: STATE_VERSION,
+    market: 'solana',
     mode: 'practice',
     rpcUrl: '',
     practice: createAccount(),
-    live: createAccount(),
+    live: createLiveAccount(),
   }
 }
 
@@ -35,7 +43,9 @@ export interface LoadResult {
 export function loadState(): LoadResult {
   let raw: string | null
   try {
-    raw = localStorage.getItem(STORAGE_KEY)
+    raw = [STORAGE_KEY, ...OLD_KEYS]
+      .map((key) => vault.getItem(key))
+      .find((saved) => saved !== null) ?? null
   } catch {
     // Storage is blocked. The next save reports this.
     return { state: createDefaultState(), damaged: false }
@@ -43,8 +53,10 @@ export function loadState(): LoadResult {
   if (raw === null) return { state: createDefaultState(), damaged: false }
 
   try {
-    const parsed: unknown = JSON.parse(raw)
-    if (isAppState(parsed)) return { state: parsed, damaged: false }
+    const parsed = fillIn(JSON.parse(raw))
+    if (isAppState(parsed)) {
+      return { state: upgradeMarket(parsed), damaged: false }
+    }
   } catch {
     // Not valid JSON. Use the defaults.
   }
@@ -54,10 +66,36 @@ export function loadState(): LoadResult {
 /** Returns false when the browser refused to save. */
 export function saveState(state: AppState): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    vault.setItem(STORAGE_KEY, JSON.stringify(state))
     return true
   } catch {
     return false
+  }
+}
+
+type Loose = Record<string, unknown>
+const isLoose = (value: unknown): value is Loose =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function fillAccount(account: unknown): unknown {
+  if (!isLoose(account)) return account
+  const rules = isLoose(account.rules)
+    ? { ...DEFAULT_RULES, ...account.rules }
+    : account.rules
+  return { ...account, rules, neverBuy: account.neverBuy ?? [] }
+}
+
+/** Gives data from an older version the settings that did not exist yet. */
+export function fillIn(saved: unknown): unknown {
+  if (!isLoose(saved)) return saved
+  const { version, practice, live } = saved
+  if (typeof version !== 'number') return saved
+  if (version < OLDEST_VERSION || version > STATE_VERSION) return saved
+  return {
+    ...saved,
+    version: STATE_VERSION,
+    practice: fillAccount(practice),
+    live: fillAccount(live),
   }
 }
 
@@ -110,6 +148,9 @@ const isFollow = shape<Follow>({
   exitMode: oneOf('mirror', 'manual'),
   takeProfitPct: isAmount,
   stopLossPct: isAmount,
+  trailPct: optional(isAmount),
+  sellHalf: optional(isFlag),
+  maxMinutes: optional(isAmount),
 })
 
 const isAmountRule = shape<AmountRule>({ on: isFlag, amount: isAmount })
@@ -123,7 +164,10 @@ const isRules = shape<TradeRules>({
   minTraders: isAmountRule,
   maxOpen: isAmountRule,
   dailyLoss: isAmountRule,
+  lossStreak: isAmountRule,
+  cooldown: isAmountRule,
   skipRebuys: isFlag,
+  skipUnsafe: isFlag,
 })
 
 const isFacts = shape<BuyFacts>({
@@ -131,6 +175,7 @@ const isFacts = shape<BuyFacts>({
   marketCapUsd: orNull(isAmount),
   traderBuyUsd: isAmount,
   chasePct: orNull(isNumber),
+  dangers: optional(orNull(listOf(isText))),
 })
 
 const isActivityItem = shape<ActivityItem>({
@@ -160,6 +205,11 @@ const isPosition = shape<Position>({
   closedAt: optional(isText),
   takeProfitPct: optional(isAmount),
   stopLossPct: optional(isAmount),
+  trailPct: optional(isAmount),
+  sellHalf: optional(isFlag),
+  maxMinutes: optional(isAmount),
+  highPriceUsd: optional(isAmount),
+  halfSold: optional(isFlag),
 })
 
 const isCoin = shape<Coin>({
@@ -175,6 +225,7 @@ const isAccount = shape<Account>({
   cashUsd: isAmount,
   follows: listOf(isFollow),
   rules: isRules,
+  neverBuy: listOf(isText),
   positions: listOf(isPosition),
   activity: listOf(isActivityItem),
   history: listOf(shape<ValuePoint>({ at: isText, valueUsd: isAmount })),
@@ -195,6 +246,7 @@ const isAccount = shape<Account>({
 
 export const isAppState = shape<AppState>({
   version: (value) => value === STATE_VERSION,
+  market: optional(oneOf('solana')),
   mode: oneOf('practice', 'live'),
   rpcUrl: isText,
   practice: isAccount,

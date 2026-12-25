@@ -6,7 +6,12 @@ import { describeActivity, describeCoin, newActivity } from './alerts'
 
 // One step of the bot. scripts/bot.mjs repeats it and saves the result.
 
-export { makeBackup, readBackup } from '../state/backup'
+export {
+  isLockedBackup,
+  lockBackup,
+  readBackup,
+  unlockBackup,
+} from '../state/backup'
 export { sendAlert, toMessages } from './alerts'
 
 /** At most this many coins per scan, so your phone stays calm. */
@@ -22,13 +27,13 @@ export async function botStep(
   state: AppState,
   tellSkips: boolean,
 ): Promise<StepResult> {
-  const before: Account = { ...state.live, autopilot: true }
+  const before: Account = { ...state.practice, autopilot: true }
   const news = await gatherNews(before, state.rpcUrl)
-  const live = applyNews(before, news, new Date().toISOString())
-  const lines = newActivity(before, live)
+  const practice = applyNews(before, news, new Date().toISOString())
+  const lines = newActivity(before, practice)
     .filter((item) => tellSkips || item.outcome !== 'skipped')
     .map(describeActivity)
-  return { state: { ...state, live }, lines }
+  return { state: { ...state, practice }, lines }
 }
 
 /** Coins that started moving since the last scan and pass your rules. */

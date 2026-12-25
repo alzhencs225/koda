@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { RealBook, RealTrade } from '../engine/realPlan'
+import { flushVault, onVaultChange, refresh, vault } from './vault'
 
-// Real trades are saved apart from the practice and paper accounts.
+// Real trades are saved apart from the practice and live accounts.
 
 export const REAL_KEY = 'koda_real_v1'
 const MAX_TRADES = 500
@@ -58,7 +59,7 @@ export function readBook(text: string | null): RealBook | null {
 
 function load(): RealBook | null {
   try {
-    return readBook(localStorage.getItem(REAL_KEY))
+    return readBook(vault.getItem(REAL_KEY))
   } catch {
     return null
   }
@@ -73,36 +74,33 @@ function publish(next: RealBook) {
 }
 
 // Another koda tab changed something.
-addEventListener('storage', (event) => {
-  if (event.key === REAL_KEY || event.key === null) publish(load() ?? EMPTY)
+onVaultChange((name) => {
+  if (name === REAL_KEY) publish(load() ?? EMPTY)
 })
 
 export const getBook = () => book
 
 /** Reads what other tabs saved last. Limits have to count their trades too. */
-export function refreshBook(): RealBook {
-  const saved = load()
-  if (saved) publish(saved)
+export async function refreshBook(): Promise<RealBook> {
+  await refresh(REAL_KEY)
   return book
 }
 
 /**
- * Throws when it cannot save, because a real trade that is not written down
- * could be made twice.
+ * Resolves when it is safely on the disk, and fails when it cannot save. A real
+ * trade that is not written down could be made twice.
  */
-export function updateBook(change: (book: RealBook) => RealBook) {
-  const next = change(refreshBook())
+export async function updateBook(change: (book: RealBook) => RealBook) {
+  await refreshBook()
+  const next = change(book)
   const trades = next.trades.slice(0, MAX_TRADES)
-  try {
-    localStorage.setItem(REAL_KEY, JSON.stringify({ ...next, trades }))
-  } catch (error) {
-    throw new Error('this browser does not let koda save', { cause: error })
-  }
+  vault.setItem(REAL_KEY, JSON.stringify({ ...next, trades }))
   publish({ ...next, trades })
+  await flushVault()
 }
 
 export function changeTrade(id: string, change: Partial<RealTrade>) {
-  updateBook((current) => ({
+  return updateBook((current) => ({
     ...current,
     trades: current.trades.map((trade) =>
       trade.id === id ? { ...trade, ...change } : trade,

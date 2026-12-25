@@ -1,21 +1,8 @@
 // Reads a swap transaction before your wallet sees it, and refuses anything
-// that is not a plain swap of the amount you asked for.
+// that is not a plain swap of the amount you asked for, with the result going to
+// your own account. The service that wrote the transaction is not trusted.
 
-const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
-
-/** Turns bytes into the text Solana uses for addresses and signatures. */
-export function toBase58(bytes: Uint8Array): string {
-  let value = 0n
-  for (const byte of bytes) value = value * 256n + BigInt(byte)
-  let text = ''
-  while (value > 0n) {
-    text = ALPHABET[Number(value % 58n)] + text
-    value /= 58n
-  }
-  let zeros = 0
-  while (zeros < bytes.length && bytes[zeros] === 0) zeros += 1
-  return '1'.repeat(zeros) + text
-}
+import { toBase58 } from './addresses'
 
 const SYSTEM = '11111111111111111111111111111111'
 const COMPUTE_BUDGET = 'ComputeBudget111111111111111111111111111111'
@@ -30,11 +17,30 @@ const JUPITER = 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4'
 const MAX_TIP = 3_000_000n
 const DEFAULT_UNITS = 1_400_000n
 
+/**
+ * The two kinds of swap that koda accepts, by the first 8 bytes of their data,
+ * with the places of the accounts that matter.
+ */
+const SWAPS: Record<string, { owner: number; from: number; to: number }> = {
+  e517cb977ae3ad2a: { owner: 1, from: 2, to: 3 },
+  c1209b3341d69c81: { owner: 2, from: 3, to: 6 },
+}
+/** Only the first kind can name a second account to pay out to. */
+const OTHER_PAYOUT = 4
+
 export interface ExpectedSwap {
   wallet: string
+  /** Your own accounts, worked out by koda and not by the service. */
+  fromAccount: string
+  toAccount: string
+  /** Where your wallet keeps SOL during a swap. */
+  solAccount: string
   /** What goes in, in the smallest unit of the coin or of SOL. */
   amountIn: bigint
-  paysWithSol: boolean
+  /** What the quote promised, in the smallest unit. */
+  amountOut: bigint
+  /** In 1/100 %. */
+  slippageBps: number
 }
 
 class Reader {
@@ -66,20 +72,13 @@ class Reader {
   }
 }
 
-function toNumber(bytes: Uint8Array, start: number, length: number): bigint {
-  if (start + length > bytes.length) throw new Error('it is damaged')
+function readNumber(bytes: Uint8Array, start: number, length: number): bigint {
+  if (start < 0 || start + length > bytes.length) throw new Error('it is damaged')
   let value = 0n
   for (let i = length - 1; i >= 0; i -= 1) {
     value = value * 256n + BigInt(bytes[start + i])
   }
   return value
-}
-
-function contains(data: Uint8Array, amount: bigint): boolean {
-  for (let start = 8; start + 8 <= data.length; start += 1) {
-    if (toNumber(data, start, 8) === amount) return true
-  }
-  return false
 }
 
 /** Throws with a plain reason when the transaction is not what you asked. */
@@ -106,38 +105,91 @@ export function checkSwap(transaction: Uint8Array, expected: ExpectedSwap) {
     throw new Error('it is not for your wallet alone')
   }
 
+  /** Accounts from a lookup table have no address here, and never match. */
+  const at = (accounts: number[], place: number): string | undefined =>
+    keys[accounts[place]]
+  const mine = [expected.fromAccount, expected.toAccount, expected.solAccount]
+  const paysWithSol = expected.fromAccount === expected.solAccount
+
   let swaps = 0
   let solMoved = 0n
   let units = DEFAULT_UNITS
   let unitPrice = 0n
   for (const { program, accounts, data } of steps) {
     if (program === COMPUTE_BUDGET) {
-      if (data[0] === 2) units = toNumber(data, 1, 4)
-      if (data[0] === 3) unitPrice = toNumber(data, 1, 8)
+      if (data[0] === 2) units = readNumber(data, 1, 4)
+      if (data[0] === 3) unitPrice = readNumber(data, 1, 8)
     } else if (program === SYSTEM) {
-      if (toNumber(data, 0, 4) !== 2n) throw new Error('it does more than swap')
-      solMoved += toNumber(data, 4, 8)
+      // Only one thing is allowed: setting your own SOL aside for the swap.
+      if (
+        readNumber(data, 0, 4) !== 2n ||
+        at(accounts, 1) !== expected.solAccount
+      ) {
+        throw new Error('it sends sol somewhere else')
+      }
+      solMoved += readNumber(data, 4, 8)
     } else if (TOKENS.has(program)) {
-      // 1, 16 and 18 open an account, 17 updates one, 9 closes one.
-      const allowed = [1, 9, 16, 17, 18].includes(data[0])
-      // What is left in a closed account has to come back to you.
-      const comesBack = data[0] !== 9 || accounts[1] === 0
-      if (!allowed || !comesBack) throw new Error('it does more than swap')
+      // 17 counts the SOL that was set aside. 9 gives it back to you.
+      const isMine = at(accounts, 0) === expected.solAccount
+      const counts = data[0] === 17 && data.length === 1
+      const givesBack =
+        data[0] === 9 && data.length === 1 && accounts[1] === 0
+      if (!isMine || !(counts || givesBack)) {
+        throw new Error('it does more than swap')
+      }
+    } else if (program === TOKEN_ACCOUNTS) {
+      // 0 and 1 open an account. It has to be one of yours.
+      const opens = data.length === 0 || (data.length === 1 && data[0] < 2)
+      const account = at(accounts, 1)
+      if (!opens || accounts[2] !== 0 || !account || !mine.includes(account)) {
+        throw new Error('it opens an account that is not yours')
+      }
     } else if (program === JUPITER) {
       swaps += 1
-      if (!contains(data, expected.amountIn)) {
-        throw new Error('the amount is different')
-      }
-    } else if (program !== TOKEN_ACCOUNTS) {
+      checkRoute(accounts, data)
+    } else {
       throw new Error('it uses a program koda does not know')
     }
   }
 
   if (swaps !== 1) throw new Error('it is not one swap')
-  if (solMoved > (expected.paysWithSol ? expected.amountIn : 0n)) {
+  if (solMoved > (paysWithSol ? expected.amountIn : 0n)) {
     throw new Error('it moves more sol than you asked')
   }
   if ((units * unitPrice) / 1_000_000n > MAX_TIP) {
     throw new Error('the network tip is too high')
+  }
+
+  function checkRoute(accounts: number[], data: Uint8Array) {
+    const kind = [...data.slice(0, 8)]
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('')
+    if (!Object.hasOwn(SWAPS, kind)) {
+      throw new Error('it is a kind of swap koda does not know')
+    }
+    const { owner, from, to } = SWAPS[kind]
+    if (accounts[owner] !== 0 || at(accounts, from) !== expected.fromAccount) {
+      throw new Error('it does not pay from your account')
+    }
+    const other = to < OTHER_PAYOUT ? at(accounts, OTHER_PAYOUT) : JUPITER
+    if (
+      at(accounts, to) !== expected.toAccount ||
+      (other !== JUPITER && other !== expected.toAccount)
+    ) {
+      throw new Error('the coins would go to someone else')
+    }
+
+    // The data ends with: amount in, amount out, slippage and the app's fee.
+    const end = data.length
+    if (readNumber(data, end - 19, 8) !== expected.amountIn) {
+      throw new Error('the amount is different')
+    }
+    if (
+      readNumber(data, end - 11, 8) < expected.amountOut ||
+      readNumber(data, end - 3, 2) > BigInt(expected.slippageBps)
+    ) {
+      throw new Error('you would get less than the price you saw')
+    }
+    if (data[end - 1] !== 0) throw new Error('someone added a fee')
   }
 }

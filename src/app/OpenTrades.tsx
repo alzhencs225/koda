@@ -1,15 +1,15 @@
 import Sparkline from '../components/Sparkline'
 import { saleValue, targetsOf } from '../engine/account'
-import type { Account, Mode, Position, Targets } from '../types/koda'
+import type { Account, Position } from '../types/koda'
 import {
   formatSignedPercent,
   formatSignedUsd,
   formatUsd,
   toneOf,
 } from '../utils/format'
+import { describeTargets } from './describeTargets'
 
 interface OpenTradesProps {
-  mode: Mode
   account: Account
   positions: Position[]
   onSell: (positions: Position[]) => void
@@ -19,7 +19,6 @@ interface OpenTradesProps {
 const SOL = 'So11111111111111111111111111111111111111112'
 
 function OpenTrades({
-  mode,
   account,
   positions,
   onSell,
@@ -55,24 +54,22 @@ function OpenTrades({
                   : `with ${position.traderName}`}
                 {targets && <span className="targets">{targets}</span>}
               </p>
-              {mode === 'live' && (
-                <p className="trade-links">
-                  <a
-                    href={`https://dexscreener.com/solana/${position.coinId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    chart
-                  </a>
-                  <a
-                    href={`https://jup.ag/swap?sell=${SOL}&buy=${position.coinId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    buy for real on jupiter
-                  </a>
-                </p>
-              )}
+              <p className="trade-links">
+                <a
+                  href={`https://dexscreener.com/solana/${position.coinId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  chart
+                </a>
+                <a
+                  href={`https://jup.ag/swap?sell=${SOL}&buy=${position.coinId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  buy for real on jupiter
+                </a>
+              </p>
             </div>
             <Sparkline prices={account.coins[position.coinId]?.trail ?? []} />
             <p className={`amount ${toneOf(change) ?? ''}`}>
@@ -93,16 +90,6 @@ function OpenTrades({
       })}
     </ul>
   )
-}
-
-/** "+50% / -25%", or nothing without targets. */
-function describeTargets({ takeProfitPct, stopLossPct }: Targets): string {
-  return [
-    takeProfitPct > 0 && `+${takeProfitPct}%`,
-    stopLossPct > 0 && `-${stopLossPct}%`,
-  ]
-    .filter(Boolean)
-    .join(' / ')
 }
 
 export default OpenTrades

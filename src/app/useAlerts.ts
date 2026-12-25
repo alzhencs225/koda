@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ActivityItem } from '../types/koda'
+import { vault } from '../state/vault'
+import type { ActivityItem, Mode } from '../types/koda'
 import { formatSignedUsd, formatUsd } from '../utils/format'
 
 const KEY = 'koda_alerts'
@@ -10,7 +11,7 @@ function isOn(): boolean {
     return (
       SUPPORTED &&
       Notification.permission === 'granted' &&
-      localStorage.getItem(KEY) === 'on'
+      vault.getItem(KEY) === 'on'
     )
   } catch {
     return false
@@ -26,7 +27,7 @@ export function useAlertSwitch() {
       !wanted || (await Notification.requestPermission()) === 'granted'
     setRefused(!allowed)
     try {
-      localStorage.setItem(KEY, wanted && allowed ? 'on' : 'off')
+      vault.setItem(KEY, wanted && allowed ? 'on' : 'off')
     } catch {
       // Storage is blocked, so the switch stays off.
     }
@@ -36,7 +37,7 @@ export function useAlertSwitch() {
 }
 
 /** Shows a computer notification for a trade while koda is in the background. */
-export function useTradeAlerts(latest: ActivityItem | undefined) {
+export function useTradeAlerts(mode: Mode, latest: ActivityItem | undefined) {
   const seen = useRef(latest?.id)
   useEffect(() => {
     if (!latest || latest.id === seen.current) return
@@ -45,9 +46,13 @@ export function useTradeAlerts(latest: ActivityItem | undefined) {
     const sold = latest.outcome === 'sold'
     try {
       const note = new Notification(
-        `koda ${sold ? 'sold' : 'bought'} ${latest.symbol}`,
+        mode === 'live'
+          ? `koda wants to ${sold ? 'sell' : 'buy'} ${latest.symbol}`
+          : `koda ${sold ? 'sold' : 'bought'} ${latest.symbol}`,
         {
-          body: sold
+          body: mode === 'live'
+            ? 'open your wallet to say yes or no.'
+            : sold
             ? formatSignedUsd(latest.resultUsd ?? 0)
             : `${formatUsd(latest.amountUsd)} with ${latest.traderName}`,
           tag: 'koda-trade',
@@ -60,5 +65,5 @@ export function useTradeAlerts(latest: ActivityItem | undefined) {
     } catch {
       // Phones only allow this for installed apps.
     }
-  }, [latest])
+  }, [mode, latest])
 }

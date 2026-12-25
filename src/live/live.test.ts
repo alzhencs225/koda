@@ -143,6 +143,11 @@ describe('applying live news', () => {
     expect(sold.coins).toEqual({})
   })
 
+  it('never plans more than the limit per trade in live mode', () => {
+    const poor = { ...account, cashUsd: 12 }
+    expect(applyNews(poor, news({}), NOW, { mostUsd: 5 }).positions[0].sizeUsd).toBe(5)
+  })
+
   it('skips a buy once the price has run away', () => {
     const late = applyNews(account, news({ paidUsd: 100 }), NOW)
     expect(late.activity[0].reasons[0].topic).toBe('price ran away')

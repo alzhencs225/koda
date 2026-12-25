@@ -6,6 +6,15 @@ const FAR_RIDGE =
 /** Your copy is the same climb, a little smaller, below the shoreline. */
 const COPY = 'translate(0 532) scale(1 0.42)'
 
+const LINE = RIDGE.replace('V560H0Z', '')
+
+/** Spread by a fixed rule, so the sky looks the same on every visit. */
+const STARS = Array.from({ length: 34 }, (_, i) => ({
+  cx: (i * 397) % 1440,
+  cy: 20 + ((i * 173) % 290),
+  r: 1 + (i % 3) * 0.6,
+}))
+
 /** A price chart as a mountain ridge, with your copy climbing below it. */
 function LakeScene() {
   return (
@@ -17,7 +26,7 @@ function LakeScene() {
     >
       <defs>
         <linearGradient id="sky" x2="0" y2="1">
-          <stop offset="0" stopColor="#050607" />
+          <stop offset="0" style={{ stopColor: 'var(--night)' }} />
           <stop offset="1" stopColor="#20262b" />
         </linearGradient>
         <linearGradient id="water" x2="0" y2="1">
@@ -31,16 +40,27 @@ function LakeScene() {
       </defs>
 
       <rect width="1440" height="562" fill="url(#sky)" />
+      <g className="stars">
+        {STARS.map((star) => (
+          <circle key={star.cx} {...star} />
+        ))}
+      </g>
       <circle className="moon" cx="985" cy="180" r="62" fill="#ffd447" />
-      <path d={FAR_RIDGE} fill="#181c20" />
+      <path className="far-ridge" d={FAR_RIDGE} fill="#181c20" />
       <path d={RIDGE} fill="url(#rock)" />
       <path
-        d={RIDGE.replace('V560H0Z', '')}
+        d={LINE}
         fill="none"
         stroke="#f3f5f4"
         strokeWidth="3"
         pathLength="1"
         className="ridge-line"
+      />
+      <circle
+        className="runner"
+        r="7"
+        fill="#f3f5f4"
+        style={{ offsetPath: `path('${LINE}')` }}
       />
 
       <rect y="560" width="1440" height="340" fill="url(#water)" />
@@ -48,12 +68,18 @@ function LakeScene() {
         <path d={FAR_RIDGE} fill="#101316" />
         <path d={RIDGE} fill="#090b0c" />
         <path
-          d={RIDGE.replace('V560H0Z', '')}
+          d={LINE}
           fill="none"
           stroke="#ffd447"
           strokeWidth="3"
         pathLength="1"
         className="ridge-line"
+        />
+        <circle
+          className="runner late"
+          r="7"
+          fill="#ffd447"
+          style={{ offsetPath: `path('${LINE}')` }}
         />
       </g>
       <g stroke="#3a434a" strokeWidth="2" strokeLinecap="round" className="ripples">

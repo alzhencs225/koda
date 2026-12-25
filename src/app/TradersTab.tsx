@@ -14,6 +14,8 @@ import { formatSignedUsd, toneOf } from '../utils/format'
 import CopyDialog from './CopyDialog'
 import TraderDialog from './TraderDialog'
 import { describeSize } from './describeSize'
+import { describeTargets } from './describeTargets'
+import TraderFinder from './TraderFinder'
 import TraderPicker from './TraderPicker'
 
 interface TradersTabProps {
@@ -83,6 +85,7 @@ function TradersTab({ mode, account }: TradersTabProps) {
                       {follow.exitMode === 'mirror'
                         ? 'sells when they sell'
                         : 'you decide when to sell'}
+                      <span className="targets">{describeTargets(follow)}</span>
                     </p>
                   </div>
                   <p className="amount">
@@ -131,6 +134,12 @@ function TradersTab({ mode, account }: TradersTabProps) {
         />
       </section>
 
+      <TraderFinder
+        mode={mode}
+        follows={account.follows}
+        startsAutopilot={account.follows.length === 0}
+      />
+
       {viewing && (
         <TraderDialog
           mode={mode}
@@ -141,6 +150,7 @@ function TradersTab({ mode, account }: TradersTabProps) {
       )}
       {editing && (
         <CopyDialog
+          mode={mode}
           follow={editing}
           onClose={() => setEditing(null)}
           onSave={(follow) => updateAccount(mode, (current) => saveFollow(current, follow))}

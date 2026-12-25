@@ -84,19 +84,29 @@ const source = time(BACKUP) > time(SAVED) ? BACKUP : SAVED
 if (!existsSync(source)) {
   stop(`save a backup in koda's settings and move ${BACKUP} into this folder.`)
 }
-let state = koda.readBackup(readFileSync(source, 'utf8'), env.KODA_RPC_URL ?? '')
+const password = env.KODA_BACKUP_PASSWORD ?? ''
+if (password.length < 10) {
+  stop(`add KODA_BACKUP_PASSWORD to ${SETTINGS}: the password of your backup.`)
+}
+let text = readFileSync(source, 'utf8')
+if (koda.isLockedBackup(text)) {
+  text = await koda.unlockBackup(text, password)
+  if (text === null) stop(`KODA_BACKUP_PASSWORD does not open ${source}.`)
+}
+let state = koda.readBackup(text, env.KODA_RPC_URL ?? '')
 if (!state) stop(`${source} does not fit this version of koda. save a new backup.`)
 if (source === BACKUP && existsSync(SAVED)) renameSync(SAVED, 'koda-bot.old.json')
 
-const wallets = state.live.follows.filter((follow) => follow.active)
+const wallets = state.practice.follows.filter((follow) => follow.active)
 const scans = env.KODA_SCAN === 'on'
 if (wallets.length === 0 && !scans) {
-  stop('that backup copies nobody in live mode. add a wallet on the website first.')
+  stop('that backup copies nobody in practice mode. add a wallet on the website first.')
 }
 
-function save() {
+async function save() {
   // Written next to it first, so a crash cannot leave half a file.
-  writeFileSync(`${SAVED}.tmp`, koda.makeBackup(state))
+  const locked = await koda.lockBackup(state, password)
+  writeFileSync(`${SAVED}.tmp`, locked, { mode: 0o600 })
   renameSync(`${SAVED}.tmp`, SAVED)
 }
 
@@ -110,15 +120,15 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 }
 
 const valueNow = () => {
-  const cash = state.live.cashUsd
-  const { history } = state.live
+  const cash = state.practice.cashUsd
+  const { history } = state.practice
   return `$${(history.at(-1)?.valueUsd ?? cash).toFixed(2)}`
 }
 
 await tell([
   `koda is watching ${wallets.length} ${wallets.length === 1 ? 'wallet' : 'wallets'}${scans ? ' and scanning for coins' : ''}. paper account: ${valueNow()}.`,
 ])
-save()
+await save()
 
 const seen = new Set()
 let failures = 0
@@ -130,7 +140,7 @@ while (running) {
   try {
     const result = await koda.botStep(state, env.KODA_TELL_SKIPS === 'on')
     state = result.state
-    save()
+    await save()
     await tell(result.lines)
     if (failures >= FAILURES_BEFORE_ALERT) await tell(['koda is connected again.'])
     failures = 0
@@ -145,7 +155,7 @@ while (running) {
   if (scans && Date.now() >= nextScan) {
     nextScan = Date.now() + SCAN_MS
     try {
-      await tell(await koda.scanStep(state.live, seen))
+      await tell(await koda.scanStep(state.practice, seen))
     } catch (error) {
       log(`! scan: ${error.message}`)
     }

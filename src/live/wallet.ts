@@ -6,10 +6,11 @@ import type {
   StandardEventsFeature,
 } from '@wallet-standard/features'
 import { useSyncExternalStore } from 'react'
-import { toBase58 } from './checkSwap'
+import { vault } from '../state/vault'
+import { toBase58 } from './addresses'
 
-// One wallet connection for the whole app. It is forgotten when you close the
-// page. koda never sees a key: it can only ask the wallet, and you answer there.
+// One wallet connection for the whole app. koda remembers which wallet you
+// linked, and asks that wallet again next time. koda never sees a key: it can only ask the wallet, and you answer there.
 
 export type Connection =
   | { status: 'idle'; message?: string }
@@ -28,6 +29,8 @@ interface SendFeature {
     chain: typeof MAINNET
   }): Promise<readonly { signature: Uint8Array }[]>
 }
+
+const LINKED_KEY = 'koda_wallet'
 
 const registry = getWallets()
 const listeners = new Set<() => void>()
@@ -80,28 +83,62 @@ export function useConnection(): Connection {
 export const addressOf = (current: Connection) =>
   current.status === 'connected' ? current.account.address : null
 
-export async function connect(wallet: ConnectableWallet) {
+/** Remembers the wallet's name, or forgets it with an empty one. */
+function remember(name: string) {
+  try {
+    vault.setItem(LINKED_KEY, name)
+  } catch {
+    // Without storage you link it again next time.
+  }
+}
+
+/** Links the wallet from last time again, without a popup. */
+export function reconnect(): () => void {
+  let stop = () => {}
+  const look = () => {
+    const name = vault.getItem(LINKED_KEY)
+    if (!name || connection.status !== 'idle') return
+    const wallet = registry.get().filter(canConnect).find((item) => item.name === name)
+    if (!wallet) return
+    stop()
+    void connect(wallet, true)
+  }
+  // Some wallets show up a moment after the page.
+  stop = registry.on('register', look)
+  look()
+  return () => stop()
+}
+
+/** A silent try never opens a popup. It only works if you linked it before. */
+export async function connect(wallet: ConnectableWallet, silent = false) {
   attempt += 1
   const thisAttempt = attempt
   publish({ status: 'connecting', wallet })
   try {
-    const { accounts } = await wallet.features['standard:connect'].connect()
+    const { accounts } = await wallet.features[
+      'standard:connect'
+    ].connect(silent ? { silent } : undefined)
     if (thisAttempt !== attempt) return
     const account = findSolanaAccount(accounts)
     if (!account) {
       publish({
         status: 'idle',
-        message: `${nameOf(wallet)} did not share a solana account.`,
+        message: silent
+          ? undefined
+          : `${nameOf(wallet)} did not share a solana account.`,
       })
       return
     }
     publish({ status: 'connected', wallet, account })
+    remember(wallet.name)
     followChanges(wallet)
   } catch {
     if (thisAttempt !== attempt) return
     publish({
       status: 'idle',
-      message: `${nameOf(wallet)} did not connect. the request was declined or closed.`,
+      message: silent
+        ? undefined
+        : `${nameOf(wallet)} did not connect. the request was declined or closed.`,
     })
   }
 }
@@ -132,6 +169,7 @@ export async function disconnect(wallet: Wallet) {
   stopListening()
   stopListening = () => {}
   publish({ status: 'idle', message: 'wallet disconnected.' })
+  remember('')
   if (!('standard:disconnect' in wallet.features)) return
   try {
     await (wallet.features as StandardDisconnectFeature)[

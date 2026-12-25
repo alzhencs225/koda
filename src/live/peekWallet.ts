@@ -1,3 +1,5 @@
+import { makeReport } from '../engine/report'
+import type { PastTrade as ReportTrade, Report } from '../engine/report'
 import { shortAddress } from '../utils/format'
 import { readTrades, SOL_MINT } from './readTrades'
 import type { WalletTrade } from './readTrades'
@@ -7,11 +9,9 @@ const LOOK_BACK = 20
 /** Enough to feel quick, and still gentle on the free connection. */
 const AT_ONCE = 4
 
-export interface PastTrade extends WalletTrade {
+export interface PastTrade extends ReportTrade {
   id: string
-  symbol: string
   signature: string
-  at: string
 }
 
 export interface WalletPeek {
@@ -19,16 +19,28 @@ export interface WalletPeek {
   trades: PastTrade[]
   /** How many transactions were read. 0 means the wallet has none. */
   checked: number
+  /** What each coin costs now, when it still has a price. */
+  prices: Record<string, number>
+}
+
+interface PeekOptions {
+  /** How many transactions to go back. */
+  lookBack?: number
+  /** From 0 to 1. */
+  onProgress?: (share: number) => void
 }
 
 /** Reads what a wallet did last, so you can look before you copy. */
 export async function peekWallet(
   rpcUrl: string,
   wallet: string,
+  { lookBack = LOOK_BACK, onProgress }: PeekOptions = {},
 ): Promise<WalletPeek> {
-  const signatures = await fetchSignatures(rpcUrl, wallet, LOOK_BACK)
+  const signatures = await fetchSignatures(rpcUrl, wallet, lookBack)
   const worked = signatures.filter((item) => !item.err)
-  if (worked.length === 0) return { trades: [], checked: signatures.length }
+  if (worked.length === 0) {
+    return { trades: [], checked: signatures.length, prices: {} }
+  }
 
   const solPrice = (await fetchQuotes([SOL_MINT]))[SOL_MINT]?.priceUsd
   if (solPrice === undefined) throw new Error('no price for SOL')
@@ -51,17 +63,38 @@ export async function peekWallet(
         })
       }
     })
+    onProgress?.(Math.min(1, (i + AT_ONCE) / worked.length))
   }
 
   const mints = [...new Set(trades.map((trade) => trade.mint))]
   const quotes = mints.length > 0 ? await fetchQuotes(mints) : {}
   return {
     checked: signatures.length,
+    prices: Object.fromEntries(
+      Object.entries(quotes).map(([mint, quote]) => [mint, quote.priceUsd]),
+    ),
     trades: trades.map((trade) => ({
       ...trade,
       symbol: quotes[trade.mint]?.symbol ?? shortAddress(trade.mint),
     })),
   }
+}
+
+/** Every coin costs this much in a report, so traders can be compared. */
+export const REPORT_SIZE_USD = 50
+
+export interface WalletReport extends Report {
+  checked: number
+}
+
+/** Goes further back, and works out how well they did. */
+export async function studyWallet(
+  rpcUrl: string,
+  wallet: string,
+  options: PeekOptions,
+): Promise<WalletReport> {
+  const { trades, prices, checked } = await peekWallet(rpcUrl, wallet, options)
+  return { ...makeReport(trades, prices, REPORT_SIZE_USD), checked }
 }
 
 /** The middle buy, which one huge or tiny buy cannot pull away. */

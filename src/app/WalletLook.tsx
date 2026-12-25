@@ -3,11 +3,13 @@ import { peekWallet, usualBuyUsd } from '../live/peekWallet'
 import type { WalletPeek } from '../live/peekWallet'
 import { getState } from '../state/store'
 import { formatSpan, formatUsd } from '../utils/format'
+import WalletReport from './WalletReport'
 
 /** The last things a real wallet did. Give it a key per address. */
 function WalletLook({ address }: { address: string }) {
   const [peek, setPeek] = useState<WalletPeek | null>(null)
   const [failed, setFailed] = useState(false)
+  const [studying, setStudying] = useState(false)
   const [now] = useState(() => new Date().toISOString())
 
   useEffect(() => {
@@ -73,10 +75,21 @@ function WalletLook({ address }: { address: string }) {
       )}
       {trades.length > 0 && (
         <p className="fine">
-          this is what they did, not how well they did. dollar amounts use the
-          price of sol right now.
+          dollar amounts use the price of sol right now.
         </p>
       )}
+      {trades.length > 0 &&
+        (studying ? (
+          <WalletReport address={address} />
+        ) : (
+          <button
+            type="button"
+            className="small-button"
+            onClick={() => setStudying(true)}
+          >
+            how well did they do?
+          </button>
+        ))}
     </div>
   )
 }

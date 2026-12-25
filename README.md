@@ -13,27 +13,42 @@ browser, with no sign-up.
 
 | | Practice | Live |
 | --- | --- | --- |
-| Traders | Five made-up characters | Any Solana wallet address |
-| Trades and prices | A made-up market | Real, read from Solana, DexScreener and GeckoTerminal |
-| Your balance | A pretend $1,000 | $1,000 of paper money |
+| Market | Real Solana coins and prices | The same |
+| Traders | Any Solana wallet address | The same |
+| Your money | A pretend $1,000 | The SOL in the wallet you link |
+| You need | Nothing | A Solana wallet, and your OK for each trade |
 
 **koda is completely free and open source.** No fees, no paid plan, no sign-up.
 Use it, change it and share it under the [MIT license](LICENSE).
 
-Live mode starts with paper money. If you connect a wallet and set limits, koda
-can also prepare [real trades](docs/real-trades.md) that follow your paper
-account. Real money is off every time you open the page, and **every real trade
-needs your approval in your own wallet**.
+Live mode makes [real trades](docs/real-trades.md). You link your own wallet and
+set limits first. Live autopilot is off every time you open the page, and **every
+real trade needs your approval in your own wallet**.
+
+The five characters on the website trade in a made-up market. They are only a demo.
 
 ## Features
 
-- A selling plan, take profit and stop loss for each trader
+- A selling plan for each trader: take profit, stop loss, a trailing stop that
+  follows the price up, and a time limit
+- In practice: sell half at the take profit and let the rest run, and sell the
+  same share they sell. Real trades are always sold whole.
+- A trader finder: wallets that take money out of today's top gainers, ranked by
+  what copying them would have made
+- A report on any wallet: coins won, profit, how long they hold, and warnings
+  about lucky wins, losers they still hold and trades too fast to copy
 - Three ways to size a copy: a fixed amount, a share of your money, or a share
   of their buy with a cap
 - Rules for liquidity, total value, their buy size and coins you already hold
 - Max chase: skip a buy when the price already ran too far past what they paid
 - Group buys: wait until enough of your traders buy the same coin within an hour
 - Limits on open trades and daily losses
+- A wait before buying the same coin again
+- Skips coins whose maker can freeze them or create more, and coins that could not
+  be checked
+- A losing streak limit that stops buying after a few losses in a row
+- A never buy list, by coin name or address
+- Best, worst and average trade at a glance
 - A value chart, price lines for open trades, results by trader and a count of
   what your rules skipped
 - Pause, sell one trade or sell everything with one button
@@ -50,19 +65,26 @@ needs your approval in your own wallet**.
 - A look at what a wallet did last before you copy it, and a track record for
   everyone you copy
 - Skipped trades can still be bought with one click
+- An optional account with a username and 12 words, without an email
 - A backup file, to keep your data safe or move it to another computer
 - Finished trades with the price in, the price out and the time held, which you
   can save as a spreadsheet
 
-## How live mode works
+## How copying works
 
-About every 10 seconds, koda asks a Solana connection for new transactions from
-each wallet you copy. It compares the wallet's balances before and after to see
+Solana tells koda when a wallet you copy does something, usually within seconds.
+If that connection is down, koda asks for new transactions about every 10 seconds
+instead. It compares the wallet's balances before and after to see
 what was bought or sold, so it does not depend on one exchange. Then it checks
 your rules against current prices from DexScreener.
 
 - The website runs only while the page is open. The [koda bot](docs/bot.md) runs
   without it, on your own computer.
+- While you hold something, prices are checked about every 4 seconds for your
+  targets.
+- Reports and the finder show the past, from the last few hundred transactions at
+  most. They count a 1% worse price each way, but not your rules or network fees.
+  They are not a prediction.
 - The scanner and charts use a free service with a low limit, so they can be a
   minute behind.
 - fomo has no public API and its terms do not allow bots, so koda does not read
@@ -70,9 +92,23 @@ your rules against current prices from DexScreener.
 - Buys older than two minutes are not copied. Sells always are.
 - It reads up to 10 new transactions per wallet each time, so it can miss trades
   from very busy wallets.
-- Copies cost 1% more and return 1% less than the current price, because a copy
+- In practice, copies cost 1% more and return 1% less than the current price, because a copy
   is always late. Network fees are not included.
 - The public connection can be slow or busy. You can add your own in Settings.
+
+## koda and mofo.gg
+
+mofo.gg is a copy trading bot for Telegram. This is from its public docs, read on
+December 24, 2026. It may have changed.
+
+| | koda | mofo.gg |
+| --- | --- | --- |
+| Who has the keys | Only your own wallet | A wallet the bot makes for you, with key export |
+| Real trades | You approve each one, with the page open | Made for you, also while you sleep |
+| Practice | The real market with a pretend $1,000 | None on the pages I read |
+| A coin cannot be checked | Skips it | Goes ahead with the buy |
+| Finding people | By wallet address, with a report of their past | By username or address, with leaderboards |
+| Chains | Solana | Solana, BSC, Robinhood Chain and Arc |
 
 ## Run it locally
 
@@ -100,7 +136,7 @@ src/
   landing/      the website
   app/          the app screens: Autopilot, Market, Traders, Rules, Settings
   components/   small pieces both of them use
-  engine/       copying, rules and the practice market, with no React in it
+  engine/       copying, rules and the demo market, with no React in it
   live/         reading real wallets and prices
   state/        the store, saving and loading
   types/        shared types
@@ -118,18 +154,27 @@ Built with React, TypeScript and Vite. Wallets are found through
 coin. Coins where several wallets bought and sold in step are left out, because
 that is often one person. The strip shows only the winning trades in that file.
 The `sample` list also holds the losing ones, so you can see both. The demo on the
-website plays one of the better runs of the practice market.
+website plays one of the better runs of its made-up market.
 Results are before network fees, and dollar amounts use the price of SOL on the
 day of collection.
 
+The moving charts show the real price of each coin while the wallet held it,
+collected by `scripts/collect-charts.mjs` into `src/landing/charts.json`. The big
+number is what the wallet made. It can differ from the line, because many wallets
+buy and sell in several parts.
+
 ## Your data
 
-Everything is saved in your browser under `koda_state_v4`. There is no koda
-server. In live mode, the wallet addresses you copy are sent to the Solana
+Everything is saved in your browser under `koda_state_v6`. There is no koda
+server. The wallet addresses you copy are sent to the Solana
 connection. The coins involved, and anything you type into the market search, are
 looked up on DexScreener. The scanner, charts and buyers come from GeckoTerminal,
 and real price checks go to Jupiter. The bot also sends its alerts to the Discord
 or Telegram you set up.
+
+What koda saves is encrypted. You can lock it with a username and 12 words, or with
+a password. Backups always need a password. [SECURITY.md](SECURITY.md) explains what this protects, what it does not,
+and how to report a problem.
 
 ## Not financial advice, and non-custodial
 
@@ -139,8 +184,10 @@ or Jupiter.
 
 ## How it was made
 
-This version was written with [Claude Code](https://claude.com/claude-code),
-directed by the project owner. The product research included
+Most of this code was written with [Claude Code](https://claude.com/claude-code),
+directed by me. That includes the live mode, the losing streak rule, the never
+buy list, the trade highlights, the trader reports and the trader finder. I typed some of the website text and styles
+by hand. The product research included
 [mofo.gg](https://mofo.gg), a copy trading bot for Telegram. No code, text or
 images were taken from it.
 

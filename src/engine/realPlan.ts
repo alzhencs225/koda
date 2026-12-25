@@ -1,8 +1,8 @@
 import type { Account, Position } from '../types/koda'
 import { YOU } from './account'
 
-// Decides which real trade comes next. The paper account makes the choices,
-// and real trades follow it inside your limits.
+// Decides which real trade comes next. The live account holds the plan, and
+// real trades follow it inside your limits.
 
 export type RealStatus =
   /** Waiting for you to answer in your wallet. */
@@ -15,6 +15,12 @@ export type RealStatus =
   /** It may have gone through. koda never repeats these on its own. */
   | 'unsure'
 
+/**
+ * The note of a trade that koda is still preparing. It is saved as failed from
+ * the start, so a page that closes now can never leave a doubt.
+ */
+export const NOT_ASKED = 'it stopped before your wallet was asked'
+
 export interface RealTrade {
   id: string
   at: string
@@ -25,7 +31,7 @@ export interface RealTrade {
   /** What a buy was planned to cost. 0 for a sale. */
   usd: number
   status: RealStatus
-  /** The paper trade that a buy follows. */
+  /** The planned trade that a buy follows. */
   positionId?: string
   /** For sales: the real buy that is being sold. */
   buyId?: string
@@ -113,8 +119,8 @@ export function nextRealTrade(
 ): NextTrade | null {
   for (const buy of realHoldings(book)) {
     if (buy.wallet !== wallet || !buy.positionId) continue
-    const paper = account.positions.find((item) => item.id === buy.positionId)
-    if (!paper?.closedAt) continue
+    const planned = account.positions.find((item) => item.id === buy.positionId)
+    if (!planned?.closedAt) continue
     const tries = book.trades.filter((trade) => trade.buyId === buy.id)
     // You said no, so it is up to you now.
     if (tries.some((trade) => trade.status === 'declined')) continue

@@ -18,6 +18,9 @@ export async function getJson(
 ): Promise<unknown> {
   const response = await fetch(url, {
     ...options,
+    // Never send cookies, and never say which page asked.
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   if (response.status === 429) throw new Error('too many requests')
@@ -99,12 +102,93 @@ export async function fetchStatus(
   return answer.value[0]
 }
 
+export const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
+const NEW_TOKEN_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
+
 export interface MintFacts {
   decimals: number
+  /** The program that keeps track of this coin. */
+  tokenProgram: string
   /** Someone can still create more coins. */
   canMint: boolean
   /** Someone can still stop wallets from selling. */
   canFreeze: boolean
+  /** Other powers of the maker that can cost you your coins. */
+  traps: string[]
+}
+
+export interface MintAnswer {
+  owner?: string
+  data?: {
+    parsed?: {
+      type?: string
+      info?: {
+        decimals?: number
+        mintAuthority?: string | null
+        freezeAuthority?: string | null
+        extensions?: {
+          extension?: string
+          state?: {
+            delegate?: string | null
+            programId?: string | null
+            accountState?: string
+            newerTransferFee?: { transferFeeBasisPoints?: number }
+          }
+        }[]
+      }
+    }
+  }
+}
+
+/** Null when it is not a coin. */
+export function readMint(answer: MintAnswer | null): MintFacts | null {
+  const { type, info } = answer?.data?.parsed ?? {}
+  const tokenProgram = answer?.owner
+  if (tokenProgram !== TOKEN_PROGRAM && tokenProgram !== NEW_TOKEN_PROGRAM) {
+    return null
+  }
+  if (type !== 'mint' || info?.decimals === undefined) return null
+  const traps = (info.extensions ?? []).flatMap(({ extension, state }) => {
+    if (extension === 'permanentDelegate' && state?.delegate) {
+      return 'the maker can take your coins'
+    }
+    if (extension === 'transferHook' && state?.programId) {
+      return 'the maker can block your sale'
+    }
+    if (extension === 'pausableConfig') {
+      return 'the maker can pause all trades'
+    }
+    if (extension === 'nonTransferable') return 'it can never be sold'
+    if (
+      extension === 'defaultAccountState' &&
+      state?.accountState === 'frozen'
+    ) {
+      return 'new owners start frozen'
+    }
+    if (
+      extension === 'transferFeeConfig' &&
+      (state?.newerTransferFee?.transferFeeBasisPoints ?? 0) > 0
+    ) {
+      return 'the maker takes a cut of every trade'
+    }
+    return []
+  })
+  return {
+    decimals: info.decimals,
+    tokenProgram,
+    canMint: Boolean(info.mintAuthority),
+    canFreeze: Boolean(info.freezeAuthority),
+    traps,
+  }
+}
+
+/** Everything the maker of a coin can still do to you, in plain words. */
+export function makerDangers({ canMint, canFreeze, traps }: MintFacts) {
+  return [
+    ...(canFreeze ? ['the maker can stop you from selling'] : []),
+    ...(canMint ? ['the maker can still create more coins'] : []),
+    ...traps,
+  ]
 }
 
 /** Null when the address is not a coin. */
@@ -112,26 +196,12 @@ export async function fetchMint(
   rpcUrl: string,
   mint: string,
 ): Promise<MintFacts | null> {
-  const { value } = await rpc<{
-    value: {
-      data?: {
-        parsed?: {
-          info?: {
-            decimals?: number
-            mintAuthority?: string | null
-            freezeAuthority?: string | null
-          }
-        }
-      }
-    } | null
-  }>(rpcUrl, 'getAccountInfo', [mint, { encoding: 'jsonParsed' }])
-  const info = value?.data?.parsed?.info
-  if (info?.decimals === undefined) return null
-  return {
-    decimals: info.decimals,
-    canMint: Boolean(info.mintAuthority),
-    canFreeze: Boolean(info.freezeAuthority),
-  }
+  const { value } = await rpc<{ value: MintAnswer | null }>(
+    rpcUrl,
+    'getAccountInfo',
+    [mint, { encoding: 'jsonParsed' }],
+  )
+  return readMint(value)
 }
 
 export type CoinQuote = Omit<Coin, 'trail'>

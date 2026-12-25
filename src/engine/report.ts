@@ -1,0 +1,212 @@
+import { COPY_GAP } from './account'
+
+// Turns a wallet's past trades into a report: how well they did, and what you
+// would have if you had copied them. No guesses: only what the chain shows.
+
+export interface PastTrade {
+  side: 'buy' | 'sell'
+  mint: string
+  symbol: string
+  tokenAmount: number
+  /** Null when no money was involved. */
+  paidUsd: number | null
+  /** For sales: how much of what they had, from 0 to 1. */
+  share?: number
+  at: string
+}
+
+/** One coin, from their first buy that we saw to now. */
+export interface Round {
+  mint: string
+  symbol: string
+  paidUsd: number
+  /** What the sales returned. */
+  returnedUsd: number
+  /** What the coins they still have are worth. Null without a price. */
+  leftUsd: number | null
+  /** How much of the coins they still have, from 0 to 1. */
+  left: number
+  openedAt: string
+  /** Their last trade of this coin. */
+  endedAt: string
+  /** What copying it would have made, in percent, after the copy gap. */
+  copyPct: number
+}
+
+export interface Report {
+  /** Newest first. */
+  rounds: Round[]
+  /** Coins they are out of. */
+  finished: number
+  won: number
+  profitUsd: number
+  /** What is lost or won on coins they still hold. */
+  openUsd: number
+  /** The middle time they hold a coin, in minutes. Null without finished ones. */
+  holdMinutes: number | null
+  /** The best coin's part of all their gains, from 0 to 1. */
+  bestShare: number
+  tradesPerDay: number
+  /** What you would have made with the same amount on every coin. */
+  copyUsd: number
+  warnings: string[]
+  verdict: 'worth a look' | 'be careful' | 'too little to judge'
+}
+
+/** Less than this is dust that they will never sell. */
+const DUST = 0.05
+const FEW_ROUNDS = 8
+const FAST_MINUTES = 2
+/** Forty an hour. */
+const BUSY_PER_DAY = 960
+const LUCKY_SHARE = 0.6
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function middle(values: number[]): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const half = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1
+    ? sorted[half]
+    : (sorted[half - 1] + sorted[half]) / 2
+}
+
+const minutesOf = (round: Round) =>
+  (Date.parse(round.endedAt) - Date.parse(round.openedAt)) / 60_000
+
+/** Follows one coin through its trades, oldest first. */
+function readRound(trades: PastTrade[], priceUsd: number | null): Round | null {
+  // Sales of coins from before our window have no known cost.
+  const start = trades.findIndex((trade) => trade.side === 'buy')
+  if (start === -1) return null
+  const seen = trades.slice(start)
+  // Without the money we cannot tell how it went.
+  if (seen.some((trade) => trade.paidUsd === null)) return null
+
+  const [first] = seen
+  let held = 0
+  let paidUsd = 0
+  let returnedUsd = 0
+  // Your copy: one buy with their first one, then the same shares as they sell.
+  const entry = (first.paidUsd! / first.tokenAmount) * (1 + COPY_GAP)
+  let copyLeft = 1
+  let copyBack = 0
+  for (const trade of seen) {
+    const price = trade.paidUsd! / trade.tokenAmount
+    if (trade.side === 'buy') {
+      held += trade.tokenAmount
+      paidUsd += trade.paidUsd!
+      continue
+    }
+    const known = Math.min(trade.tokenAmount, held)
+    returnedUsd += known * price
+    const share = Math.min(1, trade.share ?? (held > 0 ? known / held : 1))
+    copyBack += copyLeft * share * ((price * (1 - COPY_GAP)) / entry)
+    copyLeft *= 1 - share
+    held -= known
+  }
+  const bought = seen
+    .filter((trade) => trade.side === 'buy')
+    .reduce((sum, trade) => sum + trade.tokenAmount, 0)
+  // No price any more nearly always means that the coin is dead.
+  const now = priceUsd ?? 0
+  return {
+    mint: first.mint,
+    symbol: first.symbol,
+    paidUsd,
+    returnedUsd,
+    leftUsd: priceUsd === null ? null : held * priceUsd,
+    left: held / bought,
+    openedAt: first.at,
+    endedAt: seen[seen.length - 1].at,
+    copyPct:
+      (copyBack + copyLeft * ((now * (1 - COPY_GAP)) / entry) - 1) * 100,
+  }
+}
+
+const resultOf = (round: Round) =>
+  round.returnedUsd + (round.leftUsd ?? 0) - round.paidUsd
+
+function findWarnings(report: Omit<Report, 'warnings' | 'verdict'>): string[] {
+  const { holdMinutes, bestShare, tradesPerDay, profitUsd, openUsd } = report
+  const warnings: string[] = []
+  if (holdMinutes !== null && holdMinutes < FAST_MINUTES) {
+    warnings.push(
+      `they usually sell within ${FAST_MINUTES} minutes, so a copy lands too late`,
+    )
+  }
+  if (tradesPerDay > BUSY_PER_DAY) {
+    warnings.push('they trade so often that this may be a bot')
+  }
+  if (report.won > 1 && bestShare > LUCKY_SHARE) {
+    warnings.push(
+      `one coin made ${Math.round(bestShare * 100)}% of all their gains`,
+    )
+  }
+  if (report.finished > 0 && profitUsd < 0) {
+    warnings.push('they lost money on the coins they sold')
+  } else if (openUsd < 0 && -openUsd > profitUsd) {
+    warnings.push('they lose more on coins they still hold than they won')
+  }
+  if (profitUsd > 0 && report.copyUsd < 0) {
+    warnings.push('they made money, but copies of these trades lost some')
+  }
+  return warnings
+}
+
+/**
+ * Trades can be in any order. Prices are what each coin costs now, for the
+ * coins they still hold.
+ */
+export function makeReport(
+  trades: PastTrade[],
+  prices: Record<string, number>,
+  copySizeUsd: number,
+): Report {
+  const byCoin = new Map<string, PastTrade[]>()
+  for (const trade of [...trades].sort((a, b) => a.at.localeCompare(b.at))) {
+    byCoin.set(trade.mint, [...(byCoin.get(trade.mint) ?? []), trade])
+  }
+  const rounds = [...byCoin]
+    .flatMap(([mint, list]) => readRound(list, prices[mint] ?? null) ?? [])
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
+
+  const finished = rounds.filter((round) => round.left < DUST)
+  const open = rounds.filter((round) => round.left >= DUST)
+  const sum = (list: Round[]) =>
+    list.reduce((total, round) => total + resultOf(round), 0)
+  const gains = rounds.map(resultOf).filter((result) => result > 0)
+  const times = trades.map((trade) => Date.parse(trade.at))
+  const days = (Math.max(...times) - Math.min(...times)) / DAY_MS
+
+  const facts = {
+    rounds,
+    finished: finished.length,
+    won: finished.filter((round) => resultOf(round) > 0).length,
+    profitUsd: sum(finished),
+    openUsd: sum(open),
+    holdMinutes: middle(finished.map(minutesOf)),
+    bestShare:
+      gains.length === 0
+        ? 0
+        : Math.max(...gains) / gains.reduce((total, gain) => total + gain, 0),
+    // A short burst is not a whole day, so count at least an hour.
+    tradesPerDay: trades.length === 0 ? 0 : trades.length / Math.max(days, 1 / 24),
+    copyUsd: rounds.reduce(
+      (total, round) => total + (copySizeUsd * round.copyPct) / 100,
+      0,
+    ),
+  }
+  const warnings = findWarnings(facts)
+  const good = facts.copyUsd > 0 && warnings.length === 0
+  return {
+    ...facts,
+    warnings,
+    verdict:
+      facts.finished < FEW_ROUNDS
+        ? 'too little to judge'
+        : good
+          ? 'worth a look'
+          : 'be careful',
+  }
+}

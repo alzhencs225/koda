@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { saleValue } from '../engine/account'
-import type { Account, Mode, Position } from '../types/koda'
+import type { Account, Position } from '../types/koda'
 import { formatSignedUsd, toneOf } from '../utils/format'
 import { finishedOf } from './finished'
 import FinishedTrades from './FinishedTrades'
@@ -8,7 +8,6 @@ import OpenTrades from './OpenTrades'
 import TradeDialog from './TradeDialog'
 
 interface TradesProps {
-  mode: Mode
   account: Account
   /** The open ones. */
   positions: Position[]
@@ -17,7 +16,7 @@ interface TradesProps {
 }
 
 /** Switches between open and finished trades. */
-function Trades({ mode, account, positions, onSell, onSellAll }: TradesProps) {
+function Trades({ account, positions, onSell, onSellAll }: TradesProps) {
   const [view, setView] = useState<'open' | 'finished'>('open')
   const [openedId, setOpenedId] = useState<string | null>(null)
 
@@ -55,7 +54,6 @@ function Trades({ mode, account, positions, onSell, onSellAll }: TradesProps) {
       ) : (
         <>
           <OpenTrades
-            mode={mode}
             account={account}
             positions={positions}
             onSell={onSell}
@@ -81,7 +79,6 @@ function Trades({ mode, account, positions, onSell, onSellAll }: TradesProps) {
 
       {opened && (
         <TradeDialog
-          mode={mode}
           account={account}
           position={opened}
           onClose={() => setOpenedId(null)}

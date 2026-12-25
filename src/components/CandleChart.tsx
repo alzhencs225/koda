@@ -109,7 +109,7 @@ function CandleChart({ candles, lines = [], label }: CandleChartProps) {
         </svg>
         {shown.map((line) => (
           <span
-            key={line.kind}
+            key={line.label}
             className={`price-tag ${line.kind}`}
             style={{ top: `${y(line.priceUsd)}%` }}
           >

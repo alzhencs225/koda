@@ -13,7 +13,6 @@ import type { Account, ActivityItem, Mode, Position } from '../types/koda'
 import {
   formatSignedPercent,
   formatSignedUsd,
-  formatTime,
   formatUsd,
   toneOf,
 } from '../utils/format'
@@ -21,6 +20,7 @@ import { useGlide } from '../utils/motion'
 import ActivityList from './ActivityList'
 import BuyDialog from './BuyDialog'
 import type { PickedCoin } from './BuyDialog'
+import { describeStatus } from './describeStatus'
 import Insights from './Insights'
 import { NO_PRICE, sellNow } from './sellNow'
 import Trades from './Trades'
@@ -31,19 +31,12 @@ interface AutopilotTabProps {
   mode: Mode
   account: Account
   status: LiveStatus
-  /** Practice only: how fast the made-up market moves. */
-  speed: number
-  onSpeed: (speed: number) => void
 }
-
-const SPEEDS = [1, 2, 5]
 
 function AutopilotTab({
   mode,
   account,
   status,
-  speed,
-  onSpeed,
 }: AutopilotTabProps) {
   const [sellingAll, setSellingAll] = useState(false)
   const [buying, setBuying] = useState<PickedCoin | null>(null)
@@ -57,6 +50,8 @@ function AutopilotTab({
   )
   const results = account.positions.flatMap((item) => resultOf(item) ?? [])
   const wins = results.filter((result) => result > 0).length
+  const average =
+    results.reduce((sum, result) => sum + result, 0) / (results.length || 1)
 
   const value = totalValue(account)
   const shownValue = useGlide(value)
@@ -77,7 +72,7 @@ function AutopilotTab({
 
   function handleSell(positions: Position[]) {
     setSellError(null)
-    sellNow(mode, positions).catch(() => setSellError(NO_PRICE))
+    sellNow(positions).catch(() => setSellError(NO_PRICE))
   }
 
   return (
@@ -87,7 +82,7 @@ function AutopilotTab({
           <div>
             <p>
               total value
-              {mode === 'live' && <span className="paper-tag">paper money</span>}
+              <span className="paper-tag">pretend money</span>
             </p>
             <h1>{formatUsd(shownValue)}</h1>
             <p>
@@ -135,25 +130,15 @@ function AutopilotTab({
               {results.length === 0 ? 'none yet' : `${wins} of ${results.length}`}
             </dd>
           </div>
+          <div>
+            <dt>average trade</dt>
+            <dd className={toneOf(average)}>{formatSignedUsd(average)}</dd>
+          </div>
         </dl>
 
         <div className="cockpit-status">
           <span className={autopilot ? 'beacon on' : 'beacon'} />
-          <p role="status">{describe(mode, account, status)}</p>
-          {mode === 'practice' && (
-            <div className="chips small" role="group" aria-label="market speed">
-              {SPEEDS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={speed === option}
-                  onClick={() => onSpeed(option)}
-                >
-                  {option}x
-                </button>
-              ))}
-            </div>
-          )}
+          <p role="status">{describeStatus(account, status)}</p>
         </div>
       </section>
 
@@ -165,7 +150,6 @@ function AutopilotTab({
 
       <div className="split">
         <Trades
-          mode={mode}
           account={account}
           positions={open}
           onSell={handleSell}
@@ -199,35 +183,6 @@ function AutopilotTab({
       )}
     </>
   )
-}
-
-function describe(mode: Mode, account: Account, status: LiveStatus): string {
-  const names = account.follows
-    .filter((follow) => follow.active)
-    .map((follow) => follow.name)
-  if (names.length === 0 && openPositions(account).length === 0) {
-    return 'you are not copying anyone right now.'
-  }
-  if (!account.autopilot) return 'paused. nothing is bought or sold for you.'
-
-  const copying =
-    names.length === 0
-      ? 'watching your open trades while this page is open.'
-      : `copying ${listNames(names)} while this page is open.`
-  if (status.elsewhere) {
-    return 'autopilot is running in another koda tab. it moves here when you close that one.'
-  }
-  if (mode === 'practice') return copying
-  if (status.problem) {
-    return `${copying} the last check failed (${status.problem}), trying again soon.`
-  }
-  if (!status.checkedAt) return `${copying} making the first check.`
-  return `${copying} last checked ${formatTime(status.checkedAt)}.`
-}
-
-function listNames(names: string[]): string {
-  if (names.length <= 2) return names.join(' and ')
-  return `${names[0]}, ${names[1]} and ${names.length - 2} more`
 }
 
 export default AutopilotTab

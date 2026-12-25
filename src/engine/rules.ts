@@ -15,7 +15,10 @@ export const DEFAULT_RULES: TradeRules = {
   minTraders: { on: false, amount: 2 },
   maxOpen: { on: true, amount: 500 },
   dailyLoss: { on: true, amount: 200 },
+  lossStreak: { on: false, amount: 3 },
+  cooldown: { on: false, amount: 30 },
   skipRebuys: true,
+  skipUnsafe: true,
 }
 
 export const RULE_PRESETS: {
@@ -35,7 +38,10 @@ export const RULE_PRESETS: {
       minTraders: { on: false, amount: 2 },
       maxOpen: { on: true, amount: 250 },
       dailyLoss: { on: true, amount: 100 },
+      lossStreak: { on: true, amount: 3 },
+      cooldown: { on: true, amount: 60 },
       skipRebuys: true,
+      skipUnsafe: true,
     },
   },
   {
@@ -55,7 +61,10 @@ export const RULE_PRESETS: {
       minTraders: { on: false, amount: 2 },
       maxOpen: { on: true, amount: 2_000 },
       dailyLoss: { on: true, amount: 500 },
+      lossStreak: { on: false, amount: 3 },
+      cooldown: { on: false, amount: 30 },
       skipRebuys: false,
+      skipUnsafe: false,
     },
   },
 ]
@@ -91,6 +100,18 @@ export const AGREE_RULE_TEXT: (typeof COIN_RULE_TEXT)[number] = {
 export const LIMIT_RULE_TEXT: typeof COIN_RULE_TEXT = [
   { key: 'maxOpen', before: 'never have more than', after: 'in open trades' },
   { key: 'dailyLoss', before: 'stop buying after losing', after: 'in 24 hours' },
+  {
+    key: 'lossStreak',
+    before: 'stop buying after',
+    after: 'losing trades in a row',
+    unit: '',
+  },
+  {
+    key: 'cooldown',
+    before: 'wait',
+    after: 'minutes before buying the same coin again',
+    unit: '',
+  },
 ]
 
 /** Every reason these rules would skip a buy. Empty means it passes. */
@@ -111,6 +132,7 @@ export function checkCoinRules(facts: BuyFacts, rules: TradeRules): Reason[] {
       ? atLeast('their buy', facts.traderBuyUsd, minTraderBuy.amount)
       : null,
     maxChase.on ? checkChase(facts.chasePct, maxChase.amount) : null,
+    rules.skipUnsafe ? checkDangers(facts.dangers) : null,
   ]
   return reasons.filter((reason) => reason !== null)
 }
@@ -152,6 +174,13 @@ function checkChase(chasePct: number | null, limit: number): Reason | null {
   }
 }
 
+function checkDangers(dangers: BuyFacts['dangers']): Reason | null {
+  // Not asked for, as in the demo on the website.
+  if (dangers === undefined) return null
+  if (dangers === null) return unknown('coin safety')
+  return dangers.length > 0 ? { topic: 'unsafe coin', text: dangers[0] } : null
+}
+
 /** A rule that cannot be checked counts as failed. Skipping costs nothing. */
 function unknown(name: string): Reason {
   return { topic: `${name} unknown`, text: `${name} is unknown right now` }
@@ -166,9 +195,18 @@ function formatPair(value: number, limit: number): [string, string] {
 
 /** Returns a message when the rules cannot work. */
 export function checkRange(rules: TradeRules): string | null {
-  const { minMarketCap, maxMarketCap, minTraders } = rules
+  const { minMarketCap, maxMarketCap, minTraders, lossStreak, cooldown } = rules
+  if (cooldown.amount < 1) {
+    return 'the wait has to be 1 minute or more.'
+  }
   if (!Number.isInteger(minTraders.amount) || minTraders.amount < 1) {
     return 'the number of traders has to be a whole number, 1 or more.'
+  }
+  if (
+    !Number.isInteger(lossStreak.amount) ||
+    lossStreak.amount < 1
+  ) {
+    return 'the number of losing trades has to be a whole number, 1 or more.'
   }
   if (
     minMarketCap.on &&

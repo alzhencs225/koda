@@ -14,7 +14,7 @@ export interface RealAutopilot {
 }
 
 /**
- * Follows the paper account with real trades. Each one opens your wallet, and
+ * Makes the planned trades of the live account real. Each one opens your wallet, and
  * nothing happens until you approve it there.
  */
 export function useRealAutopilot(): RealAutopilot {

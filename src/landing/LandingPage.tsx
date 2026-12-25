@@ -9,6 +9,7 @@ import LakeScene from './LakeScene'
 import LiveDemo from './LiveDemo'
 import RealTrades from './RealTrades'
 import RulesDemo from './RulesDemo'
+import SafetyPromise from './SafetyPromise'
 import TargetDemo from './TargetDemo'
 import TradeStory from './TradeStory'
 
@@ -24,17 +25,21 @@ const MODES: {
   {
     mode: 'practice',
     title: 'practice',
-    text: 'learn how copying feels, with nothing on the line.',
-    facts: ['five made-up traders', 'a made-up market', 'a new move every few seconds'],
+    text: 'trade the real solana market with a pretend $1,000.',
+    facts: [
+      'real coins and real prices',
+      'buy coins yourself, or copy any wallet',
+      'no wallet and no sol needed',
+    ],
   },
   {
     mode: 'live',
     title: 'live',
-    text: 'follow a real solana wallet as it trades.',
+    text: 'the same thing, with your own sol.',
     facts: [
-      'any wallet address you paste',
-      'real trades and real prices',
-      'paper money first, and real trades only if you switch them on',
+      'link your own solana wallet',
+      'koda prepares each trade, and you approve it',
+      'your limits per trade and per day',
     ],
   },
 ]
@@ -46,24 +51,29 @@ const QUESTIONS = [
       'my name is alex, i am a student and solo developer who is learning crypto myself. this project is imperfect; this is fully open source and you can remix it for yourself, with attribution to me.',
   },
   {
-    question: 'will koda ever trade with real money?',
+    question: 'does koda trade with real money?',
     answer:
-    'yes, however not anytime soon in the foreseeable future. i cannot set up trading wallets and a whole trading platform while i am still learning. for now, you can seamlessly click the jupiter link on each trade to make it yourself.'
+      'only in live mode, and only after you link your own solana wallet and set limits. koda prepares each trade, your wallet opens, and nothing happens until you approve it there.',
   },
   {
-    question: 'does koda trade with my real money?',
+    question: 'do i need an account?',
     answer:
-      'only if you ask it to. live mode starts with paper money. if you connect your own wallet and set limits, koda can prepare real trades that follow it. your wallet opens each time, and nothing happens until you approve it there.',
+      'no. if you want one, pick a username and koda gives you 12 words to sign in with, no email needed. it locks everything koda saves in your browser. there is no koda server, so you move the account to another computer with a file. the 12 words are not a wallet, and koda never asks for the seed phrase of yours.',
   },
   {
     question: 'what does koda cost?',
     answer:
-      'nothing. there are no fees, no paid plan and no sign-up, and all of the code is open source under the mit license. you only pay what solana and the exchanges charge for real trades.',
+      'nothing. there are no fees and no paid plan, and all of the code is open source under the mit license. you only pay what solana and the exchanges charge for real trades.',
   },
   {
     question: 'can i copy people from fomo and pump.fun?',
     answer:
       'yes, if you have their solana wallet address. koda cannot look people up by username, and it only sees trades that happen on solana.',
+  },
+  {
+    question: 'how do i find someone to copy?',
+    answer:
+      'press "look for traders" in the app. koda finds wallets that take money out of today\'s top gainers, reads their past trades, and works out what copying them would have made you. it also warns you about lucky wins and trades that are too fast to copy. the past does not say what comes next.',
   },
   {
     question: 'how much does each copy cost?',
@@ -78,7 +88,7 @@ const QUESTIONS = [
   {
     question: 'does it copy sells too?',
     answer:
-      'yes. for each trader you choose if koda sells when they sell or waits for you. a take profit or stop loss can sell earlier in both cases.',
+      'yes. for each trader you choose if koda sells when they sell or waits for you. a take profit, a stop loss, a trailing stop or a time limit can sell earlier in both cases. in practice, if they sell half, you sell half. real trades are always sold whole.',
   },
   {
     question: 'does it run when i close the page?',
@@ -89,6 +99,41 @@ const QUESTIONS = [
     question: 'will copying a good trader make me money?',
     answer:
       'it can. when they win, you win a little less, because a copy lands a moment later. when they lose, so do you, so pick traders you believe in and let your rules and your stop loss do their job.',
+  },
+]
+
+/** From the public docs of mofo.gg, read on this day. */
+const COMPARED_ON = 'december 24, 2026'
+const COMPARISON = [
+  {
+    what: 'who has the keys',
+    koda: 'only your own wallet',
+    mofo: 'a wallet the bot makes for you. you can export the key',
+  },
+  {
+    what: 'real trades',
+    koda: 'you approve each one, with the page open',
+    mofo: 'made for you, also while you sleep',
+  },
+  {
+    what: 'practice',
+    koda: 'the real market with a pretend $1,000',
+    mofo: 'no practice mode on the pages i read',
+  },
+  {
+    what: 'when a coin cannot be checked',
+    koda: 'skips it',
+    mofo: 'goes ahead with the buy',
+  },
+  {
+    what: 'finding people',
+    koda: 'by wallet address, with a report of their past',
+    mofo: 'by username or address, with leaderboards',
+  },
+  {
+    what: 'chains',
+    koda: 'solana',
+    mofo: 'solana, bsc, robinhood chain and arc',
   },
 ]
 
@@ -108,6 +153,7 @@ function LandingPage() {
       <header className="site-bar">
         <Wordmark href="#/" />
         <nav aria-label="site">
+          <a href="#safety">safety</a>
           <a href="#trades">real trades</a>
           <a href="#how">how it works</a>
           <a href="#rules">rules</a>
@@ -117,6 +163,7 @@ function LandingPage() {
         <a className="button primary" href="#/app">
           open app
         </a>
+        <span className="scroll-bar" aria-hidden="true" />
       </header>
 
       <main>
@@ -134,7 +181,10 @@ function LandingPage() {
             <a className="button primary large" href="#/app">
               start copying
             </a>
-            <p className="hero-note">free, open source, no account needed.</p>
+            <p className="hero-note">
+              free, open source, no account needed.{' '}
+              <a href="#safety">your keys never leave your wallet.</a>
+            </p>
           </div>
         </section>
 
@@ -145,6 +195,8 @@ function LandingPage() {
             ))}
           </p>
         </section>
+
+        <SafetyPromise />
 
         <RealTrades />
 
@@ -168,7 +220,7 @@ function LandingPage() {
         <TargetDemo />
 
         <section className="band crew">
-          <h2 className="rise">meet the practice crew.</h2>
+          <h2 className="rise">meet the demo crew.</h2>
           <ul>
             {SAMPLE_TRADERS.map((trader) => (
               <li key={trader.id} className="rise">
@@ -204,6 +256,38 @@ function LandingPage() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section id="compare" className="band compare">
+          <h2 className="rise">koda or mofo.gg?</h2>
+          <p className="lead rise">
+            both copy traders. koda is the careful one: free, open source, and
+            it never holds your keys. mofo does more while you are away.
+          </p>
+          <div className="compare-table rise" tabIndex={0} role="region" aria-label="koda and mofo.gg compared">
+            <table>
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col">koda</th>
+                  <th scope="col">mofo.gg</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON.map(({ what, koda, mofo }) => (
+                  <tr key={what}>
+                    <th scope="row">{what}</th>
+                    <td>{koda}</td>
+                    <td>{mofo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="fine">
+            from mofo's own public docs on {COMPARED_ON}. it may have changed.
+            koda is not connected to mofo.gg.
+          </p>
         </section>
 
         <section id="questions" className="band questions">

@@ -3,11 +3,12 @@ import type { FormEvent } from 'react'
 import AmountChips from '../components/AmountChips'
 import Dialog from '../components/Dialog'
 import TargetPicker from '../components/TargetPicker'
-import type { Follow, SizeMode } from '../types/koda'
+import type { Follow, Mode, SizeMode } from '../types/koda'
 import { parseAmount } from '../utils/validation'
 import { describeSize } from './describeSize'
 
 interface CopyDialogProps {
+  mode: Mode
   follow: Follow
   isNew?: boolean
   onSave: (follow: Follow) => void
@@ -24,6 +25,7 @@ const PERCENTS = [2, 5, 10]
 const MAX_SIZE_USD = 10_000
 
 function CopyDialog({
+  mode,
   follow,
   isNew = false,
   onSave,
@@ -75,12 +77,12 @@ function CopyDialog({
         <fieldset>
           <legend>how much per trade?</legend>
           <div className="chips small" role="group" aria-label="how to size">
-            {SIZE_MODES.map(({ mode, label }) => (
+            {SIZE_MODES.map(({ mode: sizeMode, label }) => (
               <button
-                key={mode}
+                key={sizeMode}
                 type="button"
-                aria-pressed={draft.sizeMode === mode}
-                onClick={() => setDraft({ ...draft, sizeMode: mode })}
+                aria-pressed={draft.sizeMode === sizeMode}
+                onClick={() => setDraft({ ...draft, sizeMode })}
               >
                 {label}
               </button>
@@ -126,7 +128,9 @@ function CopyDialog({
               />
               <span>
                 <strong>when they sell</strong>
-                you get out right after them.
+                {mode === 'live'
+                  ? 'you sell all of it as soon as they sell some.'
+                  : 'if they sell half, you sell half.'}
               </span>
             </label>
             <label>
@@ -148,6 +152,7 @@ function CopyDialog({
           <legend>sell early at a target?</legend>
           <TargetPicker
             start={follow}
+            wholeOnly={mode === 'live'}
             onChange={(next) => {
               setTargetsOk(next !== null)
               if (next) setDraft((current) => ({ ...current, ...next }))
@@ -189,8 +194,11 @@ function describePlan(follow: Follow): string {
       ? 'when they sell, you sell.'
       : 'you decide when to sell.'
   const targets = [
-    follow.takeProfitPct > 0 && `up ${follow.takeProfitPct}%`,
+    follow.takeProfitPct > 0 &&
+      `up ${follow.takeProfitPct}%${follow.sellHalf ? ' (half of it)' : ''}`,
     follow.stopLossPct > 0 && `down ${follow.stopLossPct}%`,
+    follow.trailPct && `${follow.trailPct}% below its highest price`,
+    follow.maxMinutes && `open for ${follow.maxMinutes} minutes`,
   ].filter(Boolean)
   const early =
     targets.length > 0

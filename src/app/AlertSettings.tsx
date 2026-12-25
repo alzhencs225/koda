@@ -6,7 +6,7 @@ function AlertSettings() {
   return (
     <>
       <p>
-        get a notification for each live trade while koda is open in another
+        get a notification for each trade while koda is open in another
         tab.
       </p>
       {supported ? (

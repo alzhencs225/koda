@@ -1,4 +1,4 @@
-/** practice: a made-up market. live: real traders and real prices. */
+/** Both use the real Solana market. practice: pretend money. live: your own. */
 export type Mode = 'practice' | 'live'
 
 /** Who sells: the trader you copy, or you. */
@@ -22,6 +22,12 @@ export interface Follow {
   /** Percent, where 0 means off. */
   takeProfitPct: number
   stopLossPct: number
+  /** Sell when the price falls this far from its highest. Missing means off. */
+  trailPct?: number
+  /** Practice only: sell half at the take profit, and let the rest run. */
+  sellHalf?: boolean
+  /** Sell after this many minutes. Missing or 0 means never. */
+  maxMinutes?: number
 }
 
 export interface AmountRule {
@@ -42,10 +48,19 @@ export interface TradeRules {
   minTraders: AmountRule
   maxOpen: AmountRule
   dailyLoss: AmountRule
+  /** Stop buying after this many losing trades in a row. */
+  lossStreak: AmountRule
+  /** Minutes to wait before buying a coin again. */
+  cooldown: AmountRule
   skipRebuys: boolean
+  /** Skip coins whose maker can freeze, create or take them. */
+  skipUnsafe: boolean
 }
 
-export type AmountRuleKey = Exclude<keyof TradeRules, 'skipRebuys'>
+export type AmountRuleKey = Exclude<
+  keyof TradeRules,
+  'skipRebuys' | 'skipUnsafe'
+>
 
 /** The facts about a trader's buy that rules look at. Null means unknown. */
 export interface BuyFacts {
@@ -54,6 +69,8 @@ export interface BuyFacts {
   traderBuyUsd: number
   /** How far the price is above what they paid, in percent. */
   chasePct: number | null
+  /** What the maker of the coin can still do to you. Missing when not asked. */
+  dangers?: string[] | null
 }
 
 export interface Coin {
@@ -86,7 +103,7 @@ export interface ActivityItem {
   resultUsd?: number
   /** Only for skipped buys, so you can still buy the coin yourself. */
   coinId?: string
-  /** The trader's own transaction. Only in live mode. */
+  /** The trader's own transaction. */
   signature?: string
 }
 
@@ -104,6 +121,13 @@ export interface Position {
   /** Targets for this trade only. They win over the trader's targets. */
   takeProfitPct?: number
   stopLossPct?: number
+  trailPct?: number
+  sellHalf?: boolean
+  maxMinutes?: number
+  /** The best price since you bought, for the trailing stop. */
+  highPriceUsd?: number
+  /** Half was sold at the take profit. The rest never becomes a loss on purpose. */
+  halfSold?: boolean
 }
 
 export interface ValuePoint {
@@ -115,6 +139,9 @@ export interface ValuePoint {
 export interface Targets {
   takeProfitPct: number
   stopLossPct: number
+  trailPct?: number
+  sellHalf?: boolean
+  maxMinutes?: number
 }
 
 /** Practice and live each have their own account, so they never mix. */
@@ -123,24 +150,28 @@ export interface Account {
   cashUsd: number
   follows: Follow[]
   rules: TradeRules
+  /** Coins to never buy, by name or address, in lowercase. */
+  neverBuy: string[]
   positions: Position[]
   activity: ActivityItem[]
   /** Total value over time, oldest first. */
   history: ValuePoint[]
-  /** Known coins by id. In live mode the id is the coin's mint address. */
+  /** Known coins by id, which is the coin's mint address. */
   coins: Record<string, Coin>
-  /** Practice only: how many steps the made-up market has taken. */
+  /** Demo on the website only: how many steps its made-up market has taken. */
   tick: number
-  /** Practice only: what the sample traders hold. */
+  /** Demo only: what the sample traders hold. */
   holdings: { followId: string; coinId: string }[]
   /** Recent buys by your traders, used to see when they agree. */
   sightings: { followId: string; coinId: string; at: string }[]
-  /** Live only: the last transaction read for each wallet. */
+  /** The last transaction read for each wallet. */
   cursors: Record<string, string>
 }
 
 export interface AppState {
   version: number
+  /** Missing in data from when practice had a made-up market. */
+  market?: 'solana'
   mode: Mode
   /** Optional Solana connection to use instead of the public one. */
   rpcUrl: string

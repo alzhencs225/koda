@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { checkCoinRules } from '../engine/rules'
 import { scanCoins, SCANS } from '../live/scan'
 import type { ScanId, ScannedCoin } from '../live/scan'
-import type { Account } from '../types/koda'
+import type { Account, Mode } from '../types/koda'
 import {
   formatCompactUsd,
   formatPrice,
@@ -22,7 +22,7 @@ interface Found {
 }
 
 /** Real coins that are moving on Solana right now. */
-function LiveScan({ account }: { account: Account }) {
+function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
   const [scan, setScan] = useState<ScanId>('gainers')
   const [found, setFound] = useState<Found | null>(null)
   const [failed, setFailed] = useState(false)
@@ -171,7 +171,7 @@ function LiveScan({ account }: { account: Account }) {
 
       {picked && (
         <BuyDialog
-          mode="live"
+          mode={mode}
           account={account}
           coin={picked}
           onClose={() => setPicked(null)}

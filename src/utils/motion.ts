@@ -73,12 +73,16 @@ export function useOnScreen(ref: RefObject<HTMLElement | null>): boolean {
   return visible
 }
 
-/** Tells buttons where the pointer is, so their glow can follow it. */
+/** Tells buttons and the top scene where the pointer is, so they can follow. */
 export function trackPointer() {
   addEventListener(
     'pointermove',
     (event) => {
       if (!(event.target instanceof Element)) return
+      // From -1 to 1, so the scene at the top can lean with the pointer.
+      const hero = event.target.closest<HTMLElement>('.hero')
+      hero?.style.setProperty('--mx', String((event.clientX / innerWidth) * 2 - 1))
+      hero?.style.setProperty('--my', String((event.clientY / innerHeight) * 2 - 1))
       const button = event.target.closest<HTMLElement>('button, .button')
       if (!button) return
       const box = button.getBoundingClientRect()

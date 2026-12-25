@@ -5,13 +5,14 @@ import type { Buyer } from '../live/scan'
 import { fetchMint } from '../live/services'
 import type { MintFacts } from '../live/services'
 import { getState, updateAccount } from '../state/store'
-import type { Account, Follow } from '../types/koda'
+import type { Account, Follow, Mode } from '../types/koda'
 import { formatSpan, formatUsd, shortAddress } from '../utils/format'
 import CopyDialog from './CopyDialog'
 import { newFollow } from './newFollow'
 import WalletLook from './WalletLook'
 
 interface CoinFactsProps {
+  mode: Mode
   account: Account
   mint: string
   pool?: string
@@ -41,7 +42,7 @@ function useAnswer<T>(ask: () => Promise<T>, key: string | null) {
 }
 
 /** Can the maker still change the coin, and who is buying it right now? */
-function CoinFacts({ account, mint, pool }: CoinFactsProps) {
+function CoinFacts({ mode, account, mint, pool }: CoinFactsProps) {
   const facts = useAnswer<MintFacts | null>(
     () => fetchMint(getState().rpcUrl, mint),
     mint,
@@ -71,6 +72,11 @@ function CoinFacts({ account, mint, pool }: CoinFactsProps) {
                 ? 'the maker can stop you from selling'
                 : 'nobody can freeze your coins'}
             </li>
+            {facts.traps.map((trap) => (
+              <li key={trap} className="bad">
+                {trap}
+              </li>
+            ))}
           </>
         ) : (
           <li>
@@ -138,7 +144,7 @@ function CoinFacts({ account, mint, pool }: CoinFactsProps) {
                       disabled={copied}
                       onClick={() =>
                         setDraft(
-                          newFollow(buyer.wallet, shortAddress(buyer.wallet)),
+                          newFollow(mode, buyer.wallet, shortAddress(buyer.wallet)),
                         )
                       }
                     >
@@ -161,11 +167,12 @@ function CoinFacts({ account, mint, pool }: CoinFactsProps) {
 
       {draft && (
         <CopyDialog
+          mode={mode}
           follow={draft}
           isNew
           onClose={() => setDraft(null)}
           onSave={(follow) =>
-            updateAccount('live', (current) => saveFollow(current, follow))
+            updateAccount(mode, (current) => saveFollow(current, follow))
           }
         />
       )}

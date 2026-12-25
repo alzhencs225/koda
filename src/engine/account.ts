@@ -44,6 +44,7 @@ export function createAccount(): Account {
     cashUsd: STARTING_CASH_USD,
     follows: [],
     rules: DEFAULT_RULES,
+    neverBuy: [],
     positions: [],
     activity: [],
     history: [],
@@ -106,6 +107,16 @@ function thin(history: ValuePoint[]): ValuePoint[] {
   return history.filter(
     (_, index) => index % 2 === 0 || index === history.length - 1,
   )
+}
+
+/** Losing trades in a row, newest first, from the last 24 hours. */
+export function losingStreak(account: Account, now: string): number {
+  const since = new Date(now).getTime() - DAY_MS
+  const recent = account.positions
+    .filter(({ closedAt }) => closedAt && new Date(closedAt).getTime() >= since)
+    .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))
+  const lastGood = recent.findIndex((item) => (resultOf(item) ?? 0) >= 0)
+  return lastGood === -1 ? recent.length : lastGood
 }
 
 export function recordValue(account: Account, now: string): Account {
@@ -185,6 +196,7 @@ export function sellShare(
   share: number,
   now: string,
   reason: string,
+  signature?: string,
 ): Account {
   const position = account.positions.find((item) => item.id === positionId)
   if (!position || position.closedAt || share <= 0) return account
@@ -193,7 +205,8 @@ export function sellShare(
   const restUsd = position.sizeUsd - soldUsd
   if (restUsd < MIN_COPY_USD) {
     const tiny = 'you sold it all, because the rest would be tiny'
-    return sellPosition(account, positionId, now, share < 1 ? tiny : reason)
+    const why = share < 1 ? tiny : reason
+    return sellPosition(account, positionId, now, why, signature)
   }
 
   // The sold part becomes its own trade, so its result is counted right.
@@ -204,7 +217,7 @@ export function sellShare(
   const positions = account.positions.flatMap((item) =>
     item.id === positionId ? [{ ...item, sizeUsd: restUsd }, part] : [item],
   )
-  return sellPosition({ ...account, positions }, part.id, now, reason)
+  return sellPosition({ ...account, positions }, part.id, now, reason, signature)
 }
 
 /** A trade's own targets, or the ones you set for its trader. */
@@ -213,47 +226,129 @@ export function targetsOf(account: Account, position: Position): Targets {
   return {
     takeProfitPct: position.takeProfitPct ?? follow?.takeProfitPct ?? 0,
     stopLossPct: position.stopLossPct ?? follow?.stopLossPct ?? 0,
+    trailPct: position.trailPct ?? follow?.trailPct ?? 0,
+    sellHalf: position.sellHalf ?? follow?.sellHalf ?? false,
+    maxMinutes: position.maxMinutes ?? follow?.maxMinutes ?? 0,
   }
 }
 
 export function setTargets(
   account: Account,
   positionId: string,
-  { takeProfitPct, stopLossPct }: Targets,
+  targets: Targets,
 ): Account {
   return {
     ...account,
     positions: account.positions.map((item) =>
-      item.id === positionId ? { ...item, takeProfitPct, stopLossPct } : item,
+      item.id === positionId ? { ...item, ...targets } : item,
     ),
   }
 }
 
-/** Sells anything that reached its take profit or stop loss. */
-export function applyTargets(account: Account, now: string): Account {
+/** Remembers the best price of every open trade, for the trailing stop. */
+function withHighs(account: Account): Account {
+  return {
+    ...account,
+    positions: account.positions.map((item) => {
+      const price = account.coins[item.coinId]?.priceUsd
+      if (item.closedAt || price === undefined) return item
+      const highPriceUsd = Math.max(item.highPriceUsd ?? 0, price)
+      return highPriceUsd === item.highPriceUsd ? item : { ...item, highPriceUsd }
+    }),
+  }
+}
+
+interface Reached {
+  reason: string
+  /** Only at the take profit, when you asked to sell half there. */
+  half?: boolean
+}
+
+/** The target a trade reached, or null when it should stay open. */
+function targetReached(
+  account: Account,
+  position: Position,
+  now: string,
+): Reached | null {
+  const targets = targetsOf(account, position)
+  const { stopLossPct, trailPct = 0, maxMinutes = 0 } = targets
+  const change = (saleValue(account, position) / position.sizeUsd - 1) * 100
+  // Half was already sold at the target, so the other half may run past it.
+  const takeProfitPct = position.halfSold ? 0 : targets.takeProfitPct
+  if (takeProfitPct > 0 && change >= takeProfitPct) {
+    return {
+      reason: `reached your +${takeProfitPct}% take profit`,
+      half: targets.sellHalf,
+    }
+  }
+  if (position.halfSold && change <= 0) {
+    return { reason: 'back at the price you paid, so the rest was sold too' }
+  }
+  if (stopLossPct > 0 && change <= -stopLossPct) {
+    return { reason: `reached your -${stopLossPct}% stop loss` }
+  }
+  const price = account.coins[position.coinId]?.priceUsd
+  const high = position.highPriceUsd
+  if (trailPct > 0 && price !== undefined && high) {
+    if (price <= high * (1 - trailPct / 100)) {
+      return { reason: `fell ${trailPct}% from its highest price` }
+    }
+  }
+  const minutes =
+    (new Date(now).getTime() - new Date(position.openedAt).getTime()) / 60_000
+  if (maxMinutes > 0 && minutes >= maxMinutes) {
+    return { reason: `open for ${maxMinutes} minutes, your time limit` }
+  }
+  return null
+}
+
+/**
+ * Sells anything that reached one of its targets. Real trades are always sold
+ * as a whole, so there "sell half" counts as "sell".
+ */
+export function applyTargets(
+  before: Account,
+  now: string,
+  wholeOnly = false,
+): Account {
+  const account = withHighs(before)
   return openPositions(account).reduce((current, position) => {
-    const { takeProfitPct, stopLossPct } = targetsOf(current, position)
-    const change =
-      (saleValue(current, position) / position.sizeUsd - 1) * 100
-    if (takeProfitPct > 0 && change >= takeProfitPct) {
-      const reason = `reached your +${takeProfitPct}% take profit`
+    const reached = targetReached(current, position, now)
+    if (!reached) return current
+    const { reason, half } = reached
+    if (!half || wholeOnly) {
       return sellPosition(current, position.id, now, reason)
     }
-    if (stopLossPct > 0 && change <= -stopLossPct) {
-      const reason = `reached your -${stopLossPct}% stop loss`
-      return sellPosition(current, position.id, now, reason)
+    const sold = sellShare(
+      current,
+      position.id,
+      0.5,
+      now,
+      `${reason}, so half was sold`,
+    )
+    return {
+      ...sold,
+      positions: sold.positions.map((item) =>
+        item.id === position.id ? { ...item, halfSold: true } : item,
+      ),
     }
-    return current
   }, account)
 }
 
-/** The trader sold. Sells your copy too, unless you chose to decide. */
+/** A sale this close to everything counts as everything. */
+const NEARLY_ALL = 0.95
+
+/**
+ * The trader sold a share of what they had, from 0 to 1. Sells the same share
+ * of your copy, unless you chose to decide.
+ */
 export function traderSold(
   account: Account,
   follow: Follow,
   coinId: string,
   now: string,
   signature?: string,
+  share = 1,
 ): Account {
   // Someone who sold no longer agrees that the coin is a buy.
   const sightings = account.sightings.filter(
@@ -263,11 +358,14 @@ export function traderSold(
   if (follow.exitMode === 'manual') return next
   return openPositions(next)
     .filter((item) => item.followId === follow.id && item.coinId === coinId)
-    .reduce(
-      (current, item) =>
-        sellPosition(current, item.id, now, `${follow.name} sold`, signature),
-      next,
-    )
+    .reduce((current, item) => {
+      if (share >= NEARLY_ALL) {
+        const reason = `${follow.name} sold`
+        return sellPosition(current, item.id, now, reason, signature)
+      }
+      const reason = `${follow.name} sold ${Math.round(share * 100)}% of theirs`
+      return sellShare(current, item.id, share, now, reason, signature)
+    }, next)
 }
 
 // ------------------------------------------------------------------ Buying
@@ -326,11 +424,33 @@ function reasonsToSkip(
     }
   }
 
+  const { symbol } = coins[coinId]
+  const names = [symbol.toLowerCase(), coinId.toLowerCase()]
+  if (names.some((name) => account.neverBuy.includes(name))) {
+    reasons.push({
+      topic: 'on your never list',
+      text: `${symbol} is on your never buy list`,
+    })
+  }
   if (rules.skipRebuys && open.some((item) => item.coinId === coinId)) {
     reasons.push({
       topic: 'already held',
       text: `you already hold ${coins[coinId].symbol}`,
     })
+  }
+  if (rules.cooldown.on) {
+    const since = new Date(now).getTime() - rules.cooldown.amount * 60_000
+    const recent = account.positions.some(
+      (item) =>
+        item.coinId === coinId &&
+        new Date(item.closedAt ?? item.openedAt).getTime() > since,
+    )
+    if (recent) {
+      reasons.push({
+        topic: 'too soon again',
+        text: `you traded ${symbol} in the last ${rules.cooldown.amount} minutes`,
+      })
+    }
   }
   if (rules.maxOpen.on) {
     const spent = open.reduce((sum, item) => sum + item.sizeUsd, 0)
@@ -352,6 +472,15 @@ function reasonsToSkip(
       text: `you reached your ${limit} daily loss limit`,
     })
   }
+  if (
+    rules.lossStreak.on &&
+    losingStreak(account, now) >= rules.lossStreak.amount
+  ) {
+    reasons.push({
+      topic: 'losing streak',
+      text: `you had ${rules.lossStreak.amount} losing trades in a row`,
+    })
+  }
   if (size < MIN_COPY_USD) {
     reasons.push({
       topic: 'copy too small',
@@ -371,6 +500,8 @@ export interface TraderBuy {
   traderBuyUsd: number
   /** What they paid per coin, when known. */
   traderPriceUsd: number | null
+  /** What the maker of the coin can still do. Null when it is unknown. */
+  dangers?: string[] | null
   signature?: string
 }
 
@@ -396,6 +527,7 @@ export function traderBought(
     chasePct: buy.traderPriceUsd
       ? (coin.priceUsd / buy.traderPriceUsd - 1) * 100
       : null,
+    ...(buy.dangers !== undefined && { dangers: buy.dangers }),
   }
   const skipped = reasonsToSkip(
     account,

@@ -63,7 +63,7 @@
 .lake {
   /* Sits low, so the lines stay clear of the text. */
   position: absolute;
-  inset: 13% 0 auto;
+  inset: 20% 0 auto;
   width: 100%;
   height: 100%;
 }
@@ -102,6 +102,8 @@
 }
 
 .hero-note {
+  /* Two short lines, so it stays clear of the chart. */
+  max-width: 19em;
   margin-top: 14px;
   color: var(--mist);
 }
@@ -1113,5 +1115,84 @@
   .crew .face {
     width: 84px;
     height: 84px;
+  }
+}
+
+/* ------------------------------------------------------------- Compared */
+
+.compare-table {
+  margin-block: 40px 16px;
+  overflow-x: auto;
+}
+
+.compare-table table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.compare-table :is(th, td) {
+  width: 36%;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.compare-table :is(th, td):first-child {
+  width: 28%;
+  padding-left: 0;
+  color: var(--mist);
+  font-weight: 400;
+}
+
+.compare-table thead th {
+  font-size: 1.25rem;
+}
+
+.compare-table thead th:nth-child(2) {
+  color: var(--moon);
+}
+
+.compare-table td:nth-child(2) {
+  font-weight: 600;
+}
+
+.compare-table td:nth-child(3) {
+  color: var(--mist);
+}
+
+/* On a phone each row becomes a small card, so nothing is cut off. */
+@media (max-width: 680px) {
+  .compare-table table {
+    min-width: 0;
+  }
+
+  .compare-table thead {
+    display: none;
+  }
+
+  .compare-table tr {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .compare-table tr > :is(th, td):nth-child(n) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .compare-table td::before {
+    color: var(--mist);
+    font-weight: 400;
+    content: 'mofo.gg: ';
+  }
+
+  .compare-table td:nth-child(2)::before {
+    color: var(--moon);
+    content: 'koda: ';
   }
 }

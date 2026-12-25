@@ -11,29 +11,60 @@ const PRESETS = [
 const MAX_PROFIT = 10_000
 /** A price cannot fall 100%, so a stop there would never be reached. */
 const MAX_LOSS = 99
+/** One week. */
+const MAX_MINUTES = 10_080
 
 interface TargetPickerProps {
   start: Targets
+  /** Real trades are always sold as a whole. */
+  wholeOnly?: boolean
   /** Null while a number does not make sense. */
   onChange: (targets: Targets | null) => void
 }
 
 /** Common targets, or any two numbers. An empty box means off. */
-function TargetPicker({ start, onChange }: TargetPickerProps) {
+function TargetPicker({
+  start,
+  wholeOnly = false,
+  onChange,
+}: TargetPickerProps) {
   const [profit, setProfit] = useState(show(start.takeProfitPct))
   const [loss, setLoss] = useState(show(start.stopLossPct))
+  const [trail, setTrail] = useState(show(start.trailPct ?? 0))
+  const [sellHalf, setSellHalf] = useState(start.sellHalf ?? false)
   const takeProfitPct = read(profit, MAX_PROFIT)
   const stopLossPct = read(loss, MAX_LOSS)
+  const [time, setTime] = useState(show(start.maxMinutes ?? 0))
+  const trailPct = read(trail, MAX_LOSS)
+  const maxMinutes = read(time, MAX_MINUTES)
 
-  function change(nextProfit: string, nextLoss: string) {
-    setProfit(nextProfit)
-    setLoss(nextLoss)
-    const up = read(nextProfit, MAX_PROFIT)
-    const down = read(nextLoss, MAX_LOSS)
+  function change(next: {
+    profit?: string
+    loss?: string
+    trail?: string
+    time?: string
+    half?: boolean
+  }) {
+    const typed = { profit, loss, trail, time, half: sellHalf, ...next }
+    setProfit(typed.profit)
+    setLoss(typed.loss)
+    setTrail(typed.trail)
+    setTime(typed.time)
+    setSellHalf(typed.half)
+    const up = read(typed.profit, MAX_PROFIT)
+    const down = read(typed.loss, MAX_LOSS)
+    const behind = read(typed.trail, MAX_LOSS)
+    const minutes = read(typed.time, MAX_MINUTES)
     onChange(
-      up === null || down === null
+      up === null || down === null || behind === null || minutes === null
         ? null
-        : { takeProfitPct: up, stopLossPct: down },
+        : {
+            takeProfitPct: up,
+            stopLossPct: down,
+            trailPct: behind,
+            maxMinutes: minutes,
+            sellHalf: typed.half && !wholeOnly,
+          },
     )
   }
 
@@ -49,7 +80,10 @@ function TargetPicker({ start, onChange }: TargetPickerProps) {
               stopLossPct === preset.stopLossPct
             }
             onClick={() =>
-              change(show(preset.takeProfitPct), show(preset.stopLossPct))
+              change({
+                profit: show(preset.takeProfitPct),
+                loss: show(preset.stopLossPct),
+              })
             }
           >
             {preset.label}
@@ -68,7 +102,7 @@ function TargetPicker({ start, onChange }: TargetPickerProps) {
               aria-label="take profit in percent, empty for off"
               aria-invalid={takeProfitPct === null}
               value={profit}
-              onChange={(event) => change(event.target.value, loss)}
+              onChange={(event) => change({ profit: event.target.value })}
             />
             <span aria-hidden="true">%</span>
           </span>
@@ -84,17 +118,64 @@ function TargetPicker({ start, onChange }: TargetPickerProps) {
               aria-label="stop loss in percent, empty for off"
               aria-invalid={stopLossPct === null}
               value={loss}
-              onChange={(event) => change(profit, event.target.value)}
+              onChange={(event) => change({ loss: event.target.value })}
             />
             <span aria-hidden="true">%</span>
           </span>
         </label>
+        <label>
+          follow the price up, sell after a fall of
+          <span className="chip-input">
+            <span aria-hidden="true">−</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="off"
+              aria-label="trailing stop in percent, empty for off"
+              aria-invalid={trailPct === null}
+              value={trail}
+              onChange={(event) => change({ trail: event.target.value })}
+            />
+            <span aria-hidden="true">%</span>
+          </span>
+        </label>
+        <label>
+          sell after this many minutes
+          <span className="chip-input">
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="off"
+              aria-label="time limit in minutes, empty for off"
+              aria-invalid={maxMinutes === null}
+              value={time}
+              onChange={(event) => change({ time: event.target.value })}
+            />
+          </span>
+        </label>
       </div>
-      {(takeProfitPct === null || stopLossPct === null) && (
+      {!wholeOnly && takeProfitPct !== 0 && (
+        <label className="agree-line">
+          <input
+            type="checkbox"
+            checked={sellHalf}
+            onChange={(event) => change({ half: event.target.checked })}
+          />
+          <span>
+            sell only half at the take profit. the rest keeps running, and is
+            sold if it falls back to what you paid.
+          </span>
+        </label>
+      )}
+      {[takeProfitPct, stopLossPct, trailPct, maxMinutes].includes(null) && (
         <p className="error" role="alert">
           {takeProfitPct === null
             ? 'take profit goes from 1% to 10,000%, or empty for off.'
-            : 'stop loss goes from 1% to 99%, or empty for off.'}
+            : stopLossPct === null
+              ? 'stop loss goes from 1% to 99%, or empty for off.'
+              : trailPct === null
+                ? 'a fall goes from 1% to 99%, or empty for off.'
+                : 'a time limit goes from 1 to 10,080 minutes, or empty for off.'}
         </p>
       )}
     </>

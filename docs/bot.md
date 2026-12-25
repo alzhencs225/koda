@@ -1,7 +1,7 @@
 # The koda bot
 
 The website only works while it is open. The bot does the same job without it:
-it runs on your computer, watches the wallets you copy in live mode, and writes
+it runs on your computer, watches the wallets you copy in practice mode, and writes
 to Discord or Telegram when something happens.
 
 It makes **paper trades only**. It never asks for a wallet, seed phrase or
@@ -49,9 +49,18 @@ You should get a message that says "koda says hi".
 
 ## 3. Give it your traders and rules
 
-1. On the website, go to **live** and copy at least one wallet.
+1. On the website, go to **practice** and copy at least one wallet.
 2. Go to **settings > your data** and click **save a backup**.
+   Choose a password for it.
 3. Move `koda-backup.json` into the koda folder.
+4. Put that password in `.env.local`, so the bot can open the file:
+
+```
+KODA_BACKUP_PASSWORD=the password of your backup
+```
+
+The bot saves its own file with the same password. `.env.local` itself is plain
+text, so keep other people away from it.
 
 ## 4. Start it
 

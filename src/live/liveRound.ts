@@ -9,7 +9,13 @@ import {
 import type { Account } from '../types/koda'
 import { readTrades, SOL_MINT } from './readTrades'
 import type { WalletTrade } from './readTrades'
-import { fetchQuotes, fetchSignatures, fetchTransaction } from './services'
+import {
+  fetchMint,
+  fetchQuotes,
+  fetchSignatures,
+  fetchTransaction,
+  makerDangers,
+} from './services'
 import type { CoinQuote } from './services'
 
 /** Older buys are not copied, because the price has already moved on. */
@@ -27,6 +33,15 @@ export interface LiveNews {
   trades: SeenTrade[]
   cursors: Record<string, string>
   quotes: Record<string, CoinQuote>
+  /** What the makers of new coins can still do. Null when unknown. */
+  dangers?: Record<string, string[] | null>
+  /** A new transaction could not be read yet. Try again soon. */
+  unread?: boolean
+}
+
+/** Limits that only count for real money. */
+export interface RealLimits {
+  mostUsd: number
 }
 
 type SolPrice = () => Promise<number>
@@ -36,7 +51,7 @@ async function readWallet(
   wallet: string,
   cursor: string | undefined,
   solPrice: SolPrice,
-): Promise<{ trades: SeenTrade[]; cursor?: string }> {
+): Promise<{ trades: SeenTrade[]; cursor?: string; unread?: boolean }> {
   // The first look only marks where to start. Old trades are not copied.
   if (!cursor) {
     const [latest] = await fetchSignatures(rpcUrl, wallet, 1)
@@ -51,11 +66,15 @@ async function readWallet(
   )
   const trades: SeenTrade[] = []
   let reached = cursor
+  let unread = false
   for (const { signature, err, blockTime } of found.reverse()) {
     if (!err) {
       const transaction = await fetchTransaction(rpcUrl, signature)
       // Not ready yet. Stop here and try this one again next round.
-      if (!transaction) break
+      if (!transaction) {
+        unread = true
+        break
+      }
       const seen = readTrades(transaction, wallet, await solPrice())
       for (const trade of seen) {
         trades.push({
@@ -68,7 +87,32 @@ async function readWallet(
     }
     reached = signature
   }
-  return { trades, cursor: reached }
+  return { trades, cursor: reached, unread }
+}
+
+/** Only new prices, to see if a trade reached one of its targets. */
+export async function gatherPrices(account: Account): Promise<LiveNews> {
+  const mints = new Set(openPositions(account).map((item) => item.coinId))
+  const quotes = mints.size > 0 ? await fetchQuotes([...mints]) : {}
+  return { trades: [], cursors: {}, quotes }
+}
+
+const isFresh = (trade: SeenTrade, nowMs: number) =>
+  nowMs - trade.happenedAt <= MAX_BUY_AGE_MS
+
+/** Asks Solana about each coin that may be bought this round. */
+async function checkMakers(rpcUrl: string, trades: SeenTrade[]) {
+  const buys = trades.filter(
+    (trade) => trade.side === 'buy' && isFresh(trade, Date.now()),
+  )
+  const mints = [...new Set(buys.map((trade) => trade.mint))]
+  const answers = await Promise.all(
+    mints.map(async (mint) => {
+      const facts = await fetchMint(rpcUrl, mint).catch(() => null)
+      return [mint, facts && makerDangers(facts)] as const
+    }),
+  )
+  return Object.fromEntries(answers)
 }
 
 /** Reads every copied wallet, then the prices of all coins that matter. */
@@ -96,6 +140,7 @@ export async function gatherNews(
     const result = await readWallet(rpcUrl, id, account.cursors[id], solPrice)
     news.trades.push(...result.trades)
     if (result.cursor) news.cursors[id] = result.cursor
+    if (result.unread) news.unread = true
   }
 
   const mints = new Set([
@@ -103,14 +148,22 @@ export async function gatherNews(
     ...news.trades.map((trade) => trade.mint),
   ])
   if (mints.size > 0) news.quotes = await fetchQuotes([...mints])
+  if (account.rules.skipUnsafe) {
+    news.dangers = await checkMakers(rpcUrl, news.trades)
+  }
   return news
 }
 
-/** Applies a round. The account may have changed while it was loading. */
+/**
+ * Applies a round. The account may have changed while it was loading. In live
+ * mode a copy never costs more than your limit per trade, and a sale always
+ * sells everything.
+ */
 export function applyNews(
   account: Account,
   news: LiveNews,
   now: string,
+  real?: RealLimits,
 ): Account {
   const coins = { ...account.coins }
   for (const [mint, quote] of Object.entries(news.quotes)) {
@@ -134,28 +187,32 @@ export function applyNews(
     const follow = followed(trade.followId)
     if (!follow) continue
     if (trade.side === 'sell') {
-      next = traderSold(next, follow, trade.mint, now, trade.signature)
+      const share = real ? 1 : trade.share
+      next = traderSold(next, follow, trade.mint, now, trade.signature, share)
       continue
     }
     const quote = news.quotes[trade.mint]
-    const age = new Date(now).getTime() - trade.happenedAt
-    if (!quote || !follow.active || age > MAX_BUY_AGE_MS) continue
+    if (!quote || !follow.active) continue
+    if (!isFresh(trade, new Date(now).getTime())) continue
     next = traderBought(
       next,
-      follow,
+      real
+        ? { ...follow, sizeUsd: Math.min(follow.sizeUsd, real.mostUsd) }
+        : follow,
       {
         id: `${trade.signature}-${trade.mint}`,
         coinId: trade.mint,
         traderBuyUsd: trade.paidUsd ?? trade.tokenAmount * quote.priceUsd,
         traderPriceUsd:
           trade.paidUsd === null ? null : trade.paidUsd / trade.tokenAmount,
+        dangers: news.dangers?.[trade.mint],
         signature: trade.signature,
       },
       now,
     )
   }
 
-  next = recordValue(applyTargets(next, now), now)
+  next = recordValue(applyTargets(next, now, Boolean(real)), now)
 
   // Only remember coins you hold, so saved data stays small.
   const held = new Set(openPositions(next).map((item) => item.coinId))

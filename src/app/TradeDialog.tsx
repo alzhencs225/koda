@@ -11,7 +11,7 @@ import {
   targetsOf,
 } from '../engine/account'
 import { updateAccount } from '../state/store'
-import type { Account, Mode, Position, Targets } from '../types/koda'
+import type { Account, Position, Targets } from '../types/koda'
 import {
   formatPrice,
   formatSignedPercent,
@@ -20,11 +20,11 @@ import {
   formatUsd,
   toneOf,
 } from '../utils/format'
+import { describeTargets } from './describeTargets'
 import LiveChart from './LiveChart'
 import { NO_PRICE, sellNow } from './sellNow'
 
 interface TradeDialogProps {
-  mode: Mode
   account: Account
   position: Position
   onClose: () => void
@@ -37,7 +37,7 @@ const priceAt = (entry: number, percent: number) =>
   (entry * (1 + percent / 100)) / (1 - COPY_GAP)
 
 /** Everything about one trade: its chart, its targets and selling it. */
-function TradeDialog({ mode, account, position, onClose }: TradeDialogProps) {
+function TradeDialog({ account, position, onClose }: TradeDialogProps) {
   const [targets, setDraft] = useState<Targets | null>(() =>
     targetsOf(account, position),
   )
@@ -53,8 +53,7 @@ function TradeDialog({ mode, account, position, onClose }: TradeDialogProps) {
   const saved = targetsOf(account, position)
   const changed =
     targets !== null &&
-    (targets.takeProfitPct !== saved.takeProfitPct ||
-      targets.stopLossPct !== saved.stopLossPct)
+    describeTargets(targets) !== describeTargets(saved)
 
   const lines: PriceLine[] = [
     { kind: 'entry', label: 'you paid', priceUsd: entryPriceUsd },
@@ -74,11 +73,20 @@ function TradeDialog({ mode, account, position, onClose }: TradeDialogProps) {
     })
   }
 
+  const high = position.highPriceUsd
+  if (targets?.trailPct && high) {
+    lines.push({
+      kind: 'stop',
+      label: `sell ${targets.trailPct}% off the top`,
+      priceUsd: high * (1 - targets.trailPct / 100),
+    })
+  }
+
   async function handleSell(share: number) {
     setSelling(true)
     setError(null)
     try {
-      await sellNow(mode, [position], share)
+      await sellNow([position], share)
       if (share === 1) onClose()
     } catch {
       setError(NO_PRICE)
@@ -93,28 +101,20 @@ function TradeDialog({ mode, account, position, onClose }: TradeDialogProps) {
           {formatSignedUsd(change)}{' '}
           <span>{formatSignedPercent((change / sizeUsd) * 100)}</span>
         </p>
-        {mode === 'live' ? (
-          <LiveChart
-            mint={position.coinId}
-            lines={lines}
-            label={`${symbol} price`}
-            fallback={
-              coin && coin.trail.length > 1 ? (
-                <PriceChart
-                  prices={coin.trail}
-                  lines={lines}
-                  label={`${symbol} price`}
-                />
-              ) : undefined
-            }
-          />
-        ) : (
-          <PriceChart
-            prices={coin?.trail ?? []}
-            lines={lines}
-            label={`${symbol} price`}
-          />
-        )}
+        <LiveChart
+          mint={position.coinId}
+          lines={lines}
+          label={`${symbol} price`}
+          fallback={
+            coin && coin.trail.length > 1 ? (
+              <PriceChart
+                prices={coin.trail}
+                lines={lines}
+                label={`${symbol} price`}
+              />
+            ) : undefined
+          }
+        />
         <dl className="facts">
           <div>
             <dt>{finished === null ? 'sells for' : 'sold for'}</dt>
@@ -156,7 +156,7 @@ function TradeDialog({ mode, account, position, onClose }: TradeDialogProps) {
                   type="button"
                   className="primary"
                   onClick={() =>
-                    updateAccount(mode, (current) =>
+                    updateAccount('practice', (current) =>
                       setTargets(current, position.id, targets),
                     )
                   }

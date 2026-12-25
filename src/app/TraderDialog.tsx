@@ -76,14 +76,17 @@ function TraderDialog({ mode, account, follow, onClose }: TraderDialogProps) {
         )}
         <section>
           <h3>your copies</h3>
+          {mode === 'live' && (
+            <p className="fine">
+              these are estimates. the autopilot page has the real amounts.
+            </p>
+          )}
           <FinishedTrades positions={finished} />
         </section>
-        {mode === 'live' && (
-          <section>
-            <h3>what they did last</h3>
-            <WalletLook key={follow.id} address={follow.id} />
-          </section>
-        )}
+        <section>
+          <h3>what they did last</h3>
+          <WalletLook key={follow.id} address={follow.id} />
+        </section>
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             done

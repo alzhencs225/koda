@@ -8,7 +8,7 @@ import {
 } from './account'
 import { OPENING_BUYS, SAMPLE_COINS, SAMPLE_TRADERS } from './sampleData'
 
-// The made-up market behind practice mode.
+// The made-up market behind the demo on the website. The app itself uses real coins.
 
 /** How far prices swing in one step. There is no upward push built in. */
 const PRICE_SWING = 0.09

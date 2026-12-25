@@ -1,13 +1,15 @@
-import type { Follow } from '../types/koda'
+import { getBook } from '../state/realBook'
+import type { Follow, Mode } from '../types/koda'
 
 /** The settings a new trader starts with. */
-export function newFollow(id: string, name: string): Follow {
+export function newFollow(mode: Mode, id: string, name: string): Follow {
   return {
     id,
     name,
     active: true,
     sizeMode: 'fixed',
-    sizeUsd: 50,
+    // Real trades start as small as the limit you chose.
+    sizeUsd: mode === 'live' ? Math.max(1, getBook().maxTradeUsd) : 50,
     sizePct: 5,
     exitMode: 'mirror',
     takeProfitPct: 0,

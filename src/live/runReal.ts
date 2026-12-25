@@ -1,4 +1,4 @@
-import { checkRealBuy, realHoldings } from '../engine/realPlan'
+import { checkRealBuy, NOT_ASKED, realHoldings } from '../engine/realPlan'
 import type { RealTrade } from '../engine/realPlan'
 import { changeTrade, refreshBook, updateBook } from '../state/realBook'
 import { getState } from '../state/store'
@@ -15,7 +15,7 @@ import { addressOf, askWallet, Declined, getConnection } from './wallet'
 // really happened from Solana.
 
 /** SOL that stays in your wallet for network fees and account deposits. */
-const KEEP_LAMPORTS = 0.01 * LAMPORTS
+export const KEEP_LAMPORTS = 0.01 * LAMPORTS
 const CHECK_MS = 3_000
 const CHECKS = 25
 /** After this long without an answer, a trade counts as unsure. */
@@ -30,7 +30,7 @@ export interface RealBuy {
   mint: string
   symbol: string
   usd: number
-  /** Set when autopilot follows a paper trade. */
+  /** The planned trade in the live account that this makes real. */
   positionId?: string
 }
 
@@ -62,35 +62,36 @@ async function run(
     at: new Date().toISOString(),
     wallet,
     status: 'failed',
-    note: 'it stopped before your wallet was asked',
+    note: NOT_ASKED,
   }
   // Written down first, so a closed page can never lead to a second try.
-  updateBook((book) => ({ ...book, trades: [trade, ...book.trades] }))
+  await updateBook((book) => ({ ...book, trades: [trade, ...book.trades] }))
 
   let transaction: Uint8Array
   try {
     transaction = await prepare(wallet)
   } catch (error) {
-    changeTrade(trade.id, { note: messageOf(error) })
+    await changeTrade(trade.id, { note: messageOf(error) })
     throw error
   }
 
-  changeTrade(trade.id, { status: 'asking', note: undefined })
+  await changeTrade(trade.id, { status: 'asking', note: undefined })
   let signature: string
   try {
     signature = await askWallet(transaction, wallet)
   } catch (error) {
     if (error instanceof Declined) {
-      changeTrade(trade.id, { status: 'declined', note: messageOf(error) })
+      await changeTrade(trade.id, { status: 'declined', note: messageOf(error) })
     } else {
-      changeTrade(trade.id, {
+      await changeTrade(trade.id, {
         status: 'unsure',
         note: 'your wallet gave an error. look in your wallet to see if it went through',
       })
     }
     throw error
   }
-  changeTrade(trade.id, { status: 'sent', signature })
+  // It is on its way now, so keep following it even if saving fails.
+  await changeTrade(trade.id, { status: 'sent', signature }).catch(() => {})
   await finish({ ...trade, signature })
 }
 
@@ -103,7 +104,7 @@ async function finish(trade: RealTrade): Promise<void> {
     try {
       const status = await fetchStatus(rpcUrl, signature)
       if (status?.err) {
-        changeTrade(id, {
+        await changeTrade(id, {
           status: 'failed',
           note: 'solana refused it. you only paid the network fee',
         })
@@ -113,7 +114,7 @@ async function finish(trade: RealTrade): Promise<void> {
         const transaction = await fetchTransaction(rpcUrl, signature)
         const fill = transaction && readFill(transaction, wallet, mint)
         if (fill) {
-          changeTrade(id, { status: 'done', note: undefined, ...fill })
+          await changeTrade(id, { status: 'done', note: undefined, ...fill })
           return
         }
       }
@@ -122,7 +123,7 @@ async function finish(trade: RealTrade): Promise<void> {
     }
     await wait(CHECK_MS)
   }
-  changeTrade(id, {
+  await changeTrade(id, {
     status: 'unsure',
     note: 'solana did not confirm it in time. check again before you repeat it',
   })
@@ -130,8 +131,13 @@ async function finish(trade: RealTrade): Promise<void> {
 
 export function buyReal({ mint, symbol, usd, positionId }: RealBuy) {
   return alone(async () => {
-    const problem = checkRealBuy(refreshBook(), usd, new Date().toISOString())
+    const book = await refreshBook()
+    const problem = checkRealBuy(book, usd, new Date().toISOString())
     if (problem) throw new Error(problem)
+    // Another koda tab may have been faster.
+    if (positionId && book.trades.some((item) => item.positionId === positionId)) {
+      throw new Error('this trade was already made')
+    }
     await run({ side: 'buy', mint, symbol, usd, positionId }, async (wallet) => {
       const { rpcUrl } = getState()
       const [facts, quote, lamports] = await Promise.all([
@@ -143,17 +149,20 @@ export function buyReal({ mint, symbol, usd, positionId }: RealBuy) {
       if (facts.canFreeze) {
         throw new Error('the maker of this coin can stop you from selling')
       }
+      if (facts.traps.length > 0) {
+        throw new Error(`koda does not buy this coin: ${facts.traps[0]}`)
+      }
       if (Number(quote.amountIn) + KEEP_LAMPORTS > lamports) {
         throw new Error('not enough sol in your wallet, with 0.01 kept for fees')
       }
-      return buildSwap(quote, wallet, 'buy')
+      return buildSwap(quote, wallet, 'buy', mint, facts)
     })
   })
 }
 
 export function sellReal(buy: RealTrade) {
   return alone(async () => {
-    const held = realHoldings(refreshBook()).find((item) => item.id === buy.id)
+    const held = realHoldings(await refreshBook()).find((item) => item.id === buy.id)
     if (!held?.coins || held.coins === '0') {
       throw new Error('this one is already sold')
     }
@@ -163,8 +172,14 @@ export function sellReal(buy: RealTrade) {
     const { mint, symbol, coins } = held
     await run(
       { side: 'sell', mint, symbol, usd: 0, buyId: held.id },
-      async (wallet) =>
-        buildSwap(await quoteSell(mint, coins), wallet, 'sell'),
+      async (wallet) => {
+        const [facts, quote] = await Promise.all([
+          fetchMint(getState().rpcUrl, mint),
+          quoteSell(mint, coins),
+        ])
+        if (!facts) throw new Error('this coin could not be checked')
+        return buildSwap(quote, wallet, 'sell', mint, facts)
+      },
     )
   })
 }
@@ -173,13 +188,13 @@ export function sellReal(buy: RealTrade) {
 export function recheck(id?: string) {
   return alone(async () => {
     const now = Date.now()
-    for (const trade of refreshBook().trades) {
+    for (const trade of (await refreshBook()).trades) {
       const old = now - new Date(trade.at).getTime() > LOST_MS
       if (id ? trade.id !== id : trade.status === 'unsure') continue
       if (!['asking', 'sent', 'unsure'].includes(trade.status)) continue
       if (trade.signature) await finish(trade)
       else if (trade.status === 'asking' && old) {
-        changeTrade(trade.id, {
+        await changeTrade(trade.id, {
           status: 'unsure',
           note: 'the page closed while your wallet was asking. look in your wallet',
         })

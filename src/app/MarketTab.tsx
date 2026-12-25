@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import Sparkline from '../components/Sparkline'
 import { openPositions } from '../engine/account'
-import { SAMPLE_COINS } from '../engine/sampleData'
 import { searchCoins } from '../live/services'
 import type { CoinQuote } from '../live/services'
 import type { Account, Mode } from '../types/koda'
@@ -21,12 +20,6 @@ interface MarketTabProps {
   mode: Mode
   account: Account
 }
-
-const SORTS = [
-  { id: 'value', label: 'biggest' },
-  { id: 'up', label: 'going up' },
-  { id: 'down', label: 'going down' },
-] as const
 
 interface Row extends PickedCoin {
   trail: number[]
@@ -48,7 +41,6 @@ function toRow(account: Account, id: string, quote: CoinQuote): Row {
 
 /** Find a coin and buy it yourself, without waiting for a trader. */
 function MarketTab({ mode, account }: MarketTabProps) {
-  const [sort, setSort] = useState<(typeof SORTS)[number]['id']>('value')
   const [text, setText] = useState('')
   const [found, setFound] = useState<Record<string, CoinQuote> | null>(null)
   const [searching, setSearching] = useState(false)
@@ -57,28 +49,13 @@ function MarketTab({ mode, account }: MarketTabProps) {
 
   const held = new Set(openPositions(account).map((item) => item.coinId))
 
-  function practiceRows(): Row[] {
-    const query = text.trim().toLowerCase()
-    const change = (row: Row) => row.changePct ?? 0
-    return SAMPLE_COINS.filter((coin) => coin.symbol.includes(query))
-      .map((coin) => toRow(account, coin.symbol, coin))
-      .sort((a, b) => {
-        if (sort === 'up') return change(b) - change(a)
-        if (sort === 'down') return change(a) - change(b)
-        return (b.quote.marketCapUsd ?? 0) - (a.quote.marketCapUsd ?? 0)
-      })
-  }
-
-  const rows =
-    mode === 'practice'
-      ? practiceRows()
-      : Object.entries(found ?? account.coins)
-          .filter(([id]) => found !== null || held.has(id))
-          .map(([id, quote]) => toRow(account, id, quote))
+  const rows = Object.entries(found ?? account.coins)
+    .filter(([id]) => found !== null || held.has(id))
+    .map(([id, quote]) => toRow(account, id, quote))
 
   async function handleSearch(event: FormEvent) {
     event.preventDefault()
-    if (mode === 'practice' || searching) return
+    if (searching) return
     const query = text.trim()
     if (query === '') {
       setFound(null)
@@ -99,9 +76,11 @@ function MarketTab({ mode, account }: MarketTabProps) {
       <div className="page-head">
         <h1>market</h1>
         <p>
+          real coins at real prices. click one for its chart, its safety checks
+          and who is buying.{' '}
           {mode === 'practice'
-            ? 'found one you like? buy it yourself. every coin here is made up.'
-            : 'real coins at real prices. click one for its chart, its safety checks and who is buying.'}
+            ? 'you buy with pretend money.'
+            : 'you buy with your own sol.'}
         </p>
       </div>
 
@@ -110,32 +89,15 @@ function MarketTab({ mode, account }: MarketTabProps) {
           <input
             type="search"
             aria-label="search coins"
-            placeholder={
-              mode === 'practice' ? 'search coins' : 'coin name or address'
-            }
+            placeholder="coin name or address"
             autoComplete="off"
             spellCheck={false}
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          {mode === 'live' ? (
-            <button type="submit" className="primary" disabled={searching}>
-              {searching ? 'searching' : 'search'}
-            </button>
-          ) : (
-            <div className="chips small" role="group" aria-label="sort by">
-              {SORTS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={sort === id}
-                  onClick={() => setSort(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+          <button type="submit" className="primary" disabled={searching}>
+            {searching ? 'searching' : 'search'}
+          </button>
         </form>
         {error && (
           <p className="error" role="alert">
@@ -145,7 +107,7 @@ function MarketTab({ mode, account }: MarketTabProps) {
 
         {rows.length === 0 ? (
           <p className="empty">
-            {mode === 'live' && !found
+            {!found
               ? 'search for any solana coin, or pick one from the scanner below.'
               : 'no coin with that name.'}
           </p>
@@ -163,15 +125,13 @@ function MarketTab({ mode, account }: MarketTabProps) {
                     {quote.liquidityUsd !== null &&
                       `, ${formatCompactUsd(quote.liquidityUsd)} liquidity`}
                   </p>
-                  {mode === 'live' && (
-                    <a
-                      href={`https://dexscreener.com/solana/${id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {shortAddress(id)}
-                    </a>
-                  )}
+                  <a
+                    href={`https://dexscreener.com/solana/${id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {shortAddress(id)}
+                  </a>
                 </div>
                 <Sparkline prices={trail} />
                 <p className="amount">
@@ -196,7 +156,7 @@ function MarketTab({ mode, account }: MarketTabProps) {
         {rows.some((row) => row.changePct !== null) && (
           <p className="fine">percentages cover the last 40 price updates.</p>
         )}
-        {mode === 'live' && rows.length > 0 && (
+        {rows.length > 0 && (
           <p className="fine">
             anyone can copy the name of a coin. check that the address is the
             one you want.
@@ -204,7 +164,7 @@ function MarketTab({ mode, account }: MarketTabProps) {
         )}
       </section>
 
-      {mode === 'live' && <LiveScan account={account} />}
+      <LiveScan mode={mode} account={account} />
 
       {picked && (
         <BuyDialog
