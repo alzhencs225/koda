@@ -36,29 +36,29 @@ export function describeActivity(
 ): string {
   const why = item.reasons.map((reason) => reason.text).join('. ')
   if (item.outcome === 'copied') {
-    return `🟢 paper buy: ${item.symbol} for ${formatUsd(item.amountUsd)}, ${item.traderName === YOU ? why : `copying ${item.traderName}`}${link && coinId ? `\n   buy it too: ${link(`market/${coinId}`)}` : ''}`
+    return `paper buy: ${item.symbol} for ${formatUsd(item.amountUsd)}, ${item.traderName === YOU ? why : `copying ${item.traderName}`}${link && coinId ? `\n   open it in koda: ${link(`market/${coinId}`)}` : ''}`
   }
   if (item.outcome === 'sold') {
     const result = item.resultUsd ?? 0
-    return `${result < 0 ? '🔴' : '💰'} paper sell: ${item.symbol}, ${formatSignedUsd(result)}. ${why}${link ? `\n   sell yours: ${link('autopilot')}` : ''}`
+    return `paper sell: ${item.symbol}, ${formatSignedUsd(result)}. ${why}${link ? `\n   your trades: ${link('autopilot')}` : ''}`
   }
-  return `⏭️ skipped ${item.symbol} from ${item.traderName}. ${why}`
+  return `skipped ${item.symbol} from ${item.traderName}. ${why}`
 }
 
-/** "👥 3 of your traders bought it in the last hour", or nothing for one. */
+/** "3 of your traders bought it in the last hour", or nothing for one. */
 export function describeAgreement(account: Account, coinId: string): string {
   const agreed = new Set(
     account.sightings
       .filter((item) => item.coinId === coinId)
       .map((item) => item.followId),
   ).size
-  return agreed < 2 ? '' : `\n   👥 ${agreed} of your traders bought it in the last hour`
+  return agreed < 2 ? '' : `\n   ${agreed} of your traders bought it in the last hour`
 }
 
 export function describeCoin(coin: ScannedCoin, link: MakeLink): string {
   const { symbol, priceUsd, liquidityUsd } = coin.quote
   return [
-    `🔎 ${symbol} is moving: ${formatPrice(priceUsd)}`,
+    `${symbol} is moving: ${formatPrice(priceUsd)}`,
     coin.change1h === null
       ? null
       : `${formatSignedPercent(coin.change1h)} in an hour`,

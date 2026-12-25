@@ -208,7 +208,7 @@ export function readMint(answer: MintAnswer | null): MintFacts | null {
   }
 }
 
-/** Everything the maker of a coin can still do to you, in plain words. */
+/** What the maker of a coin can still do, in plain words. */
 export function makerDangers({ canMint, canFreeze, traps }: MintFacts) {
   return [
     ...(canFreeze ? ['the maker can stop you from selling'] : []),

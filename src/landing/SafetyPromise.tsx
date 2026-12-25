@@ -1,30 +1,30 @@
 const PROMISES = [
   {
-    title: 'your keys stay in your wallet.',
+    title: 'your keys stay in your wallet',
     text: 'koda never asks for the seed phrase or private key of your wallet. anyone who asks for it in our name is a thief.',
   },
   {
-    title: 'nothing moves without your yes.',
+    title: 'nothing moves without your yes',
     text: 'every real trade opens your own wallet. koda reads the trade first, and refuses it if the coins would go to anyone but you.',
   },
   {
-    title: 'your data is locked.',
+    title: 'your data is locked',
     text: 'what koda saves is encrypted in your browser. there is no koda server that could leak it. make an account with a username and 12 words, and only you can open it.',
   },
   {
-    title: 'you can check all of it.',
-    text: 'the code is free and open source. no accounts, no tracking, no hidden fees.',
+    title: 'you can check all of it',
+    text: 'the code is free and open source. no sign-up, no tracking, no fees for koda.',
   },
 ]
 
-/** What koda promises about safety, and what nobody can promise. */
+/** What koda promises about security, and what nobody can promise. */
 function SafetyPromise() {
   return (
     <section id="safety" className="band safety">
-      <h2 className="rise">our promise: your wallet stays yours.</h2>
+      <h2>our promise: your wallet stays yours</h2>
       <ul>
         {PROMISES.map(({ title, text }) => (
-          <li key={title} className="rise">
+          <li key={title}>
             <h3>{title}</h3>
             <p>{text}</p>
           </li>
@@ -39,7 +39,7 @@ function SafetyPromise() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          read how koda keeps you safe
+          read the security notes
         </a>
       </p>
     </section>

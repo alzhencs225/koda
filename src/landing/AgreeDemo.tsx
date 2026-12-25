@@ -21,8 +21,8 @@ function AgreeDemo() {
   return (
     <section className="band agree-band">
       <div>
-        <h2 className="rise">one trader is a hunch. three is a pattern.</h2>
-        <p className="lead rise">
+        <h2>wait until more of them agree</h2>
+        <p className="lead">
           tell koda to wait until enough of your traders buy the same coin
           within an hour. tap a few to try it.
         </p>

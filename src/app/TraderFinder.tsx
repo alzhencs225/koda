@@ -114,9 +114,10 @@ function TraderFinder({
         </button>
       </div>
       <p className="fine">
-        koda looks at who takes money out of today's top gainers. then it reads
-        each wallet's past, and works out what copying them with $
+        koda looks at wallets that took money out of today's biggest risers. then
+        it reads each one's past, and works out what copying them with $
         {REPORT_SIZE_USD} per coin would have made you.
+        they were picked because today went well, so expect less from other days.
       </p>
       {failed && (
         <p className="error" role="alert">

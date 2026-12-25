@@ -27,7 +27,7 @@ export const RULE_PRESETS: {
   rules: TradeRules
 }[] = [
   {
-    name: 'careful',
+    name: 'strict',
     description: 'bigger coins only, with tight limits.',
     rules: {
       minLiquidity: { on: true, amount: 80_000 },
@@ -46,7 +46,7 @@ export const RULE_PRESETS: {
   },
   {
     name: 'balanced',
-    description: 'skips the tiniest coins. a good place to start.',
+    description: 'skips the tiniest coins. what koda starts with.',
     rules: DEFAULT_RULES,
   },
   {
@@ -177,8 +177,8 @@ function checkChase(chasePct: number | null, limit: number): Reason | null {
 function checkDangers(dangers: BuyFacts['dangers']): Reason | null {
   // Not asked for, as in the demo on the website.
   if (dangers === undefined) return null
-  if (dangers === null) return unknown('coin safety')
-  return dangers.length > 0 ? { topic: 'unsafe coin', text: dangers[0] } : null
+  if (dangers === null) return unknown('maker control')
+  return dangers.length > 0 ? { topic: 'maker control', text: dangers[0] } : null
 }
 
 /** A rule that cannot be checked counts as failed. Skipping costs nothing. */

@@ -102,16 +102,15 @@ function TargetDemo() {
           {hit === -1
             ? 'neither number was reached, so you still hold it.'
             : won
-              ? 'your target was reached, so koda sold and locked it in.'
-              : 'sold at your stop. give it more room and watch it climb.'}
+              ? 'your target was reached, so koda sold.'
+              : 'your stop was reached, so koda sold.'}
         </p>
       </div>
       <div>
-        <h2 className="rise">pick your exit before you need it.</h2>
-        <p className="lead rise">
-          choose the gain you want and where to step out. koda sells the moment
-          the price gets there, so a win is locked in while you do something
-          else.
+        <h2>decide when to get out</h2>
+        <p className="lead">
+          choose how far up and how far down. koda sells once the price gets
+          there. in a fast fall, the price you get can be lower.
         </p>
         <p className="fine">
           an example price, with copy costs included.

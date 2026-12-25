@@ -12,12 +12,12 @@ const STEPS = [
     text: 'enough liquidity? big enough buy? still close to the price otis paid? one no and it gets skipped.',
   },
   {
-    title: 'you buy it too.',
+    title: 'you get the same coin.',
     text: 'your amount, not theirs. otis spent $400 and you spend the $50 you picked.',
   },
   {
     title: 'otis sells. so do you.',
-    text: 'otis makes 80%. you make 76.4%, because a copy lands a moment later. you did not have to watch a thing.',
+    text: 'otis makes 80%. you make 76.4%, because a copy lands a moment later.',
   },
 ]
 

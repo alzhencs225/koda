@@ -115,8 +115,8 @@ function Insights({ account }: { account: Account }) {
   return (
     <div className="split">
       <section className="panel">
-        <h2>who is helping</h2>
-        <p className="fine">gains and losses by trader, open trades included</p>
+        <h2>results by trader</h2>
+        <p className="fine">gains and losses, open trades included</p>
         {results.length === 0 ? (
           <p className="empty">shows up after your first trade.</p>
         ) : (
@@ -124,9 +124,9 @@ function Insights({ account }: { account: Account }) {
         )}
       </section>
       <section className="panel">
-        <h2>what your rules caught</h2>
+        <h2>why buys were skipped</h2>
         <p className="fine">
-          why recent buys were skipped. one buy can have several reasons
+          one buy can have several reasons
         </p>
         {skips.length === 0 ? (
           <p className="empty">nothing skipped yet.</p>

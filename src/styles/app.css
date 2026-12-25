@@ -19,7 +19,7 @@
 .tabs a {
   position: relative;
   padding: 10px 16px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   color: var(--mist);
   font-weight: 550;
   text-decoration: none;
@@ -33,7 +33,7 @@
 .tab-pill {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--raised);
   view-transition-name: tab-pill;
 }
@@ -53,7 +53,7 @@
   grid-template-columns: 1fr 1fr;
   justify-self: end;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--raised);
 }
 
@@ -61,10 +61,10 @@
   content: '';
   position: absolute;
   inset: 4px 50% 4px 4px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--moon);
   transition:
-    translate 0.5s var(--spring),
+    translate 0.2s var(--ease),
     background-color 0.3s;
 }
 
@@ -153,7 +153,7 @@
 /* ----------------------------------------------------------- Autopilot */
 
 .cockpit {
-  border-radius: 20px;
+  border-radius: var(--radius-large);
   background: var(--deep);
   overflow: hidden;
 }
@@ -248,7 +248,7 @@
   width: 168px;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--night);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
@@ -322,7 +322,7 @@
 
 .panel {
   padding: 26px 28px 28px;
-  border-radius: 24px;
+  border-radius: var(--radius-large);
   background: var(--deep);
 }
 
@@ -527,13 +527,9 @@
   text-underline-offset: 4px;
 }
 
-.link::after {
-  display: none;
-}
-
-.link:hover {
+:is(button, .button).link:hover:not(:disabled) {
+  background: none;
   color: var(--moon);
-  transform: none;
 }
 
 .link.quiet {
@@ -586,7 +582,7 @@
   min-height: 44px;
   padding: 8px 18px;
   border: 1px solid var(--edge);
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--deep);
 }
 
@@ -671,7 +667,7 @@
   position: relative;
   height: 170px;
   margin: 0;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--night);
 }
 
@@ -736,7 +732,7 @@
 
 .price-chart-empty {
   padding: 22px;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--night);
   color: var(--mist);
 }
@@ -798,7 +794,7 @@
   gap: 18px;
   padding: 14px 20px;
   border: 1px solid var(--edge);
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--raised);
   text-decoration: none;
 }
@@ -865,26 +861,13 @@
   grid-template-rows: auto auto 1fr auto;
   gap: 14px;
   padding: 24px;
-  border-radius: 24px;
+  border-radius: var(--radius-large);
   background: var(--deep);
-  transition:
-    background-color 0.3s,
-    transform 0.5s var(--spring);
-}
-
-.trader-card:hover {
-  background: var(--raised);
-  transform: translateY(-6px);
 }
 
 .trader-card .face {
-  width: 76px;
-  height: 76px;
-  transition: transform 0.6s var(--spring);
-}
-
-.trader-card:hover .face {
-  transform: rotate(-7deg) scale(1.08);
+  width: 56px;
+  height: 56px;
 }
 
 .trader-card h3 {
@@ -921,7 +904,7 @@
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--edge);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--night);
 }
 
@@ -936,7 +919,7 @@
   max-height: calc(100dvh - 24px);
   padding: 28px;
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--radius-large);
   background: var(--deep);
   color: var(--ink);
 }
@@ -1004,7 +987,7 @@ legend,
   min-height: 44px;
   padding-inline: 16px;
   border: 1px solid var(--edge);
-  border-radius: 999px;
+  border-radius: var(--radius);
 }
 
 .chip-input:focus-within {
@@ -1245,26 +1228,7 @@ section > .error,
   .event,
   .follow,
   .toast {
-    animation: slide-in 0.5s var(--ease) backwards;
-  }
-
-  .app-main > *,
-  .trader-card {
-    animation: rise-in 0.6s var(--ease) backwards;
-  }
-
-  .app-main > :nth-child(2),
-  .trader-card:nth-child(2) {
-    animation-delay: 0.06s;
-  }
-
-  .app-main > :nth-child(3),
-  .trader-card:nth-child(3) {
-    animation-delay: 0.12s;
-  }
-
-  .trader-card:nth-child(4) {
-    animation-delay: 0.18s;
+    animation: slide-in 0.25s var(--ease) backwards;
   }
 
   .beacon.on {
@@ -1281,7 +1245,7 @@ section > .error,
   }
 
   .dialog[open] {
-    animation: pop-in 0.45s var(--spring);
+    animation: rise-in 0.2s var(--ease);
   }
 
   .dialog::backdrop {
@@ -1293,12 +1257,5 @@ section > .error,
   to {
     opacity: 0;
     transform: scale(3.4);
-  }
-}
-
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(30px) scale(0.94);
   }
 }

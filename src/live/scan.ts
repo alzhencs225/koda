@@ -22,19 +22,19 @@ const GAINER_PAGES = [1, 2, 3]
 export const SCANS = [
   {
     id: 'gainers',
-    label: 'top gainers',
+    label: 'biggest rises today',
     list: 'toptrending/24h?limit=100',
     path: 'trending_pools?duration=24h',
   },
   {
     id: 'hot',
-    label: 'hot now',
+    label: 'most active this hour',
     list: 'toptrending/1h?limit=20',
     path: 'trending_pools?duration=1h',
   },
   {
     id: 'day',
-    label: 'big today',
+    label: 'most traded today',
     list: 'toptraded/24h?limit=20',
     path: 'trending_pools?duration=24h',
   },
@@ -204,7 +204,7 @@ export function pickGainers(coins: ScannedCoin[]): ScannedCoin[] {
         (coin.change24h ?? 0) > 0 &&
         (coin.quote.liquidityUsd ?? 0) >= GAINER_MIN_LIQUIDITY_USD &&
         coin.volume24hUsd >= GAINER_MIN_VOLUME_USD &&
-        // Only buys and no sells often means that nobody is able to sell.
+        // Without a single sale, the price says very little.
         coin.sells1h > 0
       )
     })

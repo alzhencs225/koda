@@ -28,7 +28,7 @@ function OpenTrades({
     return (
       <p className="empty">
         nothing open. koda buys when someone you copy makes a trade that passes
-        your rules, or you can <a href="#/app/market">buy a coin yourself</a>.
+        your rules, or you can <a href="#/app/market">pick a coin yourself</a>.
       </p>
     )
   }
@@ -67,7 +67,7 @@ function OpenTrades({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  buy for real on jupiter
+                  open on jupiter
                 </a>
               </p>
             </div>

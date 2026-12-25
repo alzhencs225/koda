@@ -26,7 +26,7 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
   const [scan, setScan] = useState<ScanId>('gainers')
   const [found, setFound] = useState<Found | null>(null)
   const [failed, setFailed] = useState(false)
-  const [onlyGood, setOnlyGood] = useState(false)
+  const [onlyPassing, setOnlyPassing] = useState(false)
   const [picked, setPicked] = useState<ScannedCoin | null>(null)
 
   useEffect(() => {
@@ -63,7 +63,7 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
       account.rules,
     ).length === 0
   const coins = (current?.coins ?? []).filter(
-    (coin) => !onlyGood || passes(coin),
+    (coin) => !onlyPassing || passes(coin),
   )
 
   return (
@@ -83,8 +83,8 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
           ))}
           <button
             type="button"
-            aria-pressed={onlyGood}
-            onClick={() => setOnlyGood(!onlyGood)}
+            aria-pressed={onlyPassing}
+            onClick={() => setOnlyPassing(!onlyPassing)}
           >
             passes my rules
           </button>
@@ -112,7 +112,7 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
                 <th scope="col">liquidity</th>
                 <th scope="col">buys / sells</th>
                 <th scope="col">
-                  <span className="hidden-text">buy</span>
+                  <span className="hidden-text">open</span>
                 </th>
               </tr>
             </thead>
@@ -150,10 +150,10 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
                     <button
                       type="button"
                       className="small-button"
-                      aria-label={`buy ${coin.quote.symbol}`}
+                      aria-label={`open ${coin.quote.symbol}`}
                       onClick={() => setPicked(coin)}
                     >
-                      buy
+                      open
                     </button>
                   </td>
                 </tr>
@@ -163,9 +163,10 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
         </div>
       )}
       <p className="fine">
-        real coins and prices from jupiter, refreshed every minute.{' '}
+        coins and prices from jupiter, refreshed every minute. a place on this
+        list says nothing about how good a coin is.{' '}
         {scan === 'gainers' &&
-          'fomo has no public list, so these are the biggest risers across solana, where fomo traders also buy. '}
+          'fomo has no public list, so this covers all of solana. '}
         {failed && current && 'the last refresh did not work.'}
       </p>
 

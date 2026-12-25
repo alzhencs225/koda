@@ -184,7 +184,7 @@ function LiveDesk({ account, real, wallet, status }: LiveDeskProps) {
         {book.trades.length === 0 ? (
           <p className="empty">
             none yet. start autopilot, or{' '}
-            <a href="#/app/market">buy a coin yourself</a>.
+            <a href="#/app/market">pick a coin yourself</a>.
           </p>
         ) : (
           <ul className="rows real-list" aria-live="polite">

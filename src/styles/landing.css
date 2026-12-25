@@ -6,8 +6,8 @@
   align-items: center;
   gap: 28px;
   padding: 12px max(20px, calc((100vw - 1160px) / 2));
-  background: rgb(5 6 7 / 82%);
-  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+  background: var(--night);
 }
 
 .site-bar nav {
@@ -18,28 +18,24 @@
 }
 
 .site-bar nav a,
-.site-footer > a:last-child {
-  background: linear-gradient(var(--moon), var(--moon)) 0 100% / 0 2px no-repeat;
+.site-footer nav a {
   color: var(--mist);
   text-decoration: none;
-  transition:
-    background-size 0.35s var(--ease),
-    color 0.2s;
 }
 
 .site-bar nav a:hover,
-.site-footer > a:last-child:hover {
-  background-size: 100% 2px;
+.site-footer nav a:hover {
   color: var(--ink);
+  text-decoration: underline;
 }
 
 .band {
-  padding: clamp(80px, 12vw, 150px) max(20px, calc((100vw - 1120px) / 2));
+  padding: clamp(56px, 7vw, 96px) max(20px, calc((100vw - 1120px) / 2));
 }
 
 .landing h2 {
-  font-size: clamp(2.125rem, 5.2vw, 4rem);
-  letter-spacing: -0.045em;
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  letter-spacing: -0.025em;
 }
 
 .lead {
@@ -86,9 +82,9 @@
 }
 
 .hero h1 {
-  font-size: clamp(3rem, 8.4vw, 6.75rem);
-  letter-spacing: -0.06em;
-  line-height: 0.94;
+  font-size: clamp(2.75rem, 6.6vw, 5.25rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
 .hero h1 span {
@@ -108,26 +104,19 @@
   color: var(--mist);
 }
 
-/* -------------------------------------------------------------- Promise */
+/* ------------------------------------------------------------------ Why */
 
-.promise {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: clamp(120px, 24vh, 240px) 20px;
+.why {
+  padding: clamp(56px, 7vw, 96px) max(20px, calc((100vw - 1120px) / 2)) 0;
 }
 
-.promise p {
-  font-size: clamp(1.75rem, 4.6vw, 3.5rem);
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.18;
+.why p {
+  max-width: 32em;
+  font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+  line-height: 1.45;
 }
 
 /* --------------------------------------------------------- Real trades */
-
-.trades-band {
-  padding-bottom: 0;
-}
 
 .winners {
   display: grid;
@@ -137,17 +126,9 @@
 }
 
 .winners li {
-  padding: 26px;
-  border-radius: 28px;
-  background: var(--deep);
-  transition:
-    background-color 0.3s,
-    translate 0.5s var(--spring);
-}
-
-.winners li:hover {
-  box-shadow: 0 18px 50px -20px var(--moon);
-  translate: 0 -6px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-large);
 }
 
 .winners li > p:first-child {
@@ -159,10 +140,9 @@
 .winners strong {
   display: block;
   margin: 6px 0 10px;
-  color: var(--moon);
-  font-size: clamp(3rem, 6.4vw, 5rem);
-  font-weight: 750;
-  letter-spacing: -0.06em;
+  font-size: clamp(2.25rem, 4vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
   line-height: 1;
 }
 
@@ -178,37 +158,11 @@
   color: var(--moon);
 }
 
-.sample-note {
-  max-width: 30em;
-  margin: 56px 0 32px;
-  font-size: 1.375rem;
-}
-
-.ticker {
-  display: flex;
-  margin-inline: calc(50% - 50vw);
-  border-block: 1px solid var(--line);
-  overflow: hidden;
-}
-
-.ticker ul {
-  display: flex;
-  flex: none;
-}
-
-.ticker li {
-  display: flex;
-  gap: 10px;
-  padding: 18px 26px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* ---------------------------------------------------------------- Story */
 
 .story {
   --p: 0;
-  height: 420vh;
+  height: 320vh;
 }
 
 .story-stage {
@@ -231,7 +185,7 @@
 .story-steps li {
   grid-area: 1 / 1;
   opacity: 0;
-  transform: translateY(36px);
+  transform: translateY(10px);
   visibility: hidden;
   /* The old step leaves quickly, before the new one comes in. */
   transition:
@@ -246,7 +200,7 @@
   visibility: visible;
   transition:
     opacity 0.35s 0.12s,
-    transform 0.6s 0.12s var(--ease),
+    transform 0.3s 0.12s var(--ease),
     visibility 0s 0.12s;
 }
 
@@ -259,7 +213,7 @@
 
 .story-scene {
   position: relative;
-  border-radius: 28px;
+  border-radius: var(--radius-large);
   background: var(--deep);
   overflow: hidden;
 }
@@ -321,15 +275,12 @@
 
 .story-tag {
   padding: 5px 13px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--ink);
   color: var(--night);
   font-size: 0.9375rem;
   opacity: 0;
-  transform: scale(0.5);
-  transition:
-    opacity 0.2s,
-    transform 0.55s var(--spring);
+  transition: opacity 0.2s;
 }
 
 .yours .story-tag {
@@ -356,13 +307,10 @@
   width: fit-content;
   padding: 10px 18px;
   border: 1px solid var(--edge);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--night);
   opacity: 0;
-  transform: translateX(-40px);
-  transition:
-    opacity 0.25s,
-    transform 0.55s var(--spring);
+  transition: opacity 0.25s;
 }
 
 .story-checks li::before {
@@ -391,7 +339,7 @@
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   margin-top: 44px;
-  border-radius: 28px;
+  border-radius: var(--radius-large);
   background: var(--deep);
   overflow: hidden;
 }
@@ -474,20 +422,17 @@
   gap: 16px;
   min-height: 84px;
   padding: 14px 20px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   background: var(--deep);
   color: var(--mist);
-  transform: scale(0.95);
   transition:
-    background 0.3s,
-    color 0.3s,
-    transform 0.55s var(--spring);
+    background 0.2s,
+    color 0.2s;
 }
 
 .demo-buys .copied {
   background: var(--moon);
   color: var(--night);
-  transform: none;
 }
 
 .demo-buys strong {
@@ -514,7 +459,7 @@
 
 .agree {
   padding: 28px;
-  border-radius: 28px;
+  border-radius: var(--radius-large);
   background: var(--deep);
 }
 
@@ -530,7 +475,7 @@
   gap: 12px;
   padding: 16px 4px;
   border-color: transparent;
-  border-radius: 22px;
+  border-radius: var(--radius);
   color: var(--mist);
   font-size: 0.875rem;
   white-space: normal;
@@ -540,9 +485,7 @@
   width: 64px;
   height: 64px;
   opacity: 0.45;
-  transition:
-    opacity 0.3s,
-    transform 0.6s var(--spring);
+  transition: opacity 0.2s;
 }
 
 .agree-crew [aria-pressed='true'] {
@@ -552,7 +495,6 @@
 
 .agree-crew [aria-pressed='true'] .face {
   opacity: 1;
-  transform: scale(1.12);
 }
 
 .agree-needed {
@@ -565,7 +507,7 @@
 
 .agree-result {
   padding: 18px 22px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   background: var(--raised);
   transition:
     background-color 0.3s,
@@ -601,7 +543,7 @@
   display: grid;
   gap: 18px;
   padding: 28px;
-  border-radius: 28px;
+  border-radius: var(--radius-large);
   background: var(--deep);
 }
 
@@ -680,7 +622,7 @@
 
 .target-result {
   padding: 18px 22px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   background: var(--raised);
 }
 
@@ -701,13 +643,8 @@
 }
 
 .crew .face {
-  width: 112px;
-  height: 112px;
-  transition: transform 0.6s var(--spring);
-}
-
-.crew li:hover .face {
-  transform: rotate(4deg) scale(1.3);
+  width: 72px;
+  height: 72px;
 }
 
 .crew h3 {
@@ -734,7 +671,7 @@
   align-items: flex-start;
   gap: 14px;
   padding: clamp(26px, 4vw, 44px);
-  border-radius: 28px;
+  border-radius: var(--radius-large);
   background: var(--deep);
 }
 
@@ -743,18 +680,8 @@
 }
 
 .mode-card h3 {
-  font-size: clamp(2rem, 4vw, 3rem);
-  letter-spacing: -0.04em;
-}
-
-.mode-card.live h3::after {
-  content: '';
-  display: inline-block;
-  width: 0.32em;
-  height: 0.32em;
-  margin-left: 0.25em;
-  border-radius: 50%;
-  background: var(--gain);
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
 }
 
 .mode-card > p {
@@ -795,20 +722,16 @@
   cursor: pointer;
 }
 
-.questions [open] summary {
-  color: var(--moon);
-}
-
 .questions summary::-webkit-details-marker {
   display: none;
 }
 
 .questions summary::after {
   content: '+';
-  color: var(--moon);
+  color: var(--mist);
   font-size: 1.625rem;
   line-height: 1;
-  transition: transform 0.45s var(--spring);
+  transition: transform 0.2s var(--ease);
 }
 
 .questions [open] summary::after {
@@ -825,8 +748,8 @@
   height: 0;
   overflow: clip;
   transition:
-    height 0.4s var(--ease),
-    content-visibility 0.4s allow-discrete;
+    height 0.2s var(--ease),
+    content-visibility 0.2s allow-discrete;
 }
 
 .questions details[open]::details-content {
@@ -836,33 +759,12 @@
 /* -------------------------------------------------------------- Closing */
 
 .closing {
-  padding: 90px 20px 120px;
-  text-align: center;
-  overflow: hidden;
+  padding: 0 max(20px, calc((100vw - 1120px) / 2)) clamp(56px, 7vw, 96px);
 }
 
 .closing h2 {
-  max-width: 17em;
-  margin: 40px auto 28px;
-  font-size: clamp(1.75rem, 3.6vw, 2.75rem);
-}
-
-.closing-word {
-  font-size: clamp(7rem, 27vw, 23rem);
-  font-weight: 800;
-  letter-spacing: -0.07em;
-  line-height: 0.76;
-}
-
-.closing-word span {
-  display: block;
-}
-
-.closing-word span + span {
-  background: linear-gradient(to top, var(--moon), transparent 72%);
-  background-clip: text;
-  color: transparent;
-  transform: scaleY(-1);
+  max-width: 20em;
+  margin-bottom: 24px;
 }
 
 .site-footer {
@@ -874,6 +776,11 @@
   border-top: 1px solid var(--line);
 }
 
+.site-footer nav {
+  display: flex;
+  gap: 24px;
+}
+
 .site-footer p {
   flex: 1 1 320px;
   color: var(--mist);
@@ -883,19 +790,6 @@
 /* --------------------------------------------------------------- Motion */
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero h1 span,
-  .hero-text > :not(h1) {
-    animation: rise-in 0.9s var(--ease) backwards;
-  }
-
-  .hero h1 span + span {
-    animation-delay: 0.14s;
-  }
-
-  .hero-text > :not(h1) {
-    animation-delay: 0.32s;
-  }
-
   .ridge-line {
     stroke-dasharray: 1;
     animation: draw 2.6s 0.2s var(--ease) backwards;
@@ -919,53 +813,8 @@
     animation-direction: alternate-reverse;
   }
 
-  .ticker ul {
-    animation: scroll-by 60s linear infinite;
-  }
-
-  .ticker:hover ul {
-    animation-play-state: paused;
-  }
-
-  .mode-card.live h3::after {
-    animation: breathe 1.8s ease-in-out infinite;
-  }
-
   .demo-feed li {
-    animation: slide-in 0.5s var(--ease) backwards;
-  }
-
-  /* Browsers without scroll timelines simply show everything. */
-  @supports (animation-timeline: view()) {
-    .rise {
-      animation: rise-in linear both;
-      animation-timeline: view();
-      animation-range: entry 5% entry 95%;
-    }
-
-    .promise span {
-      animation: light-up linear both;
-      animation-timeline: view();
-      animation-range: cover 22% cover 46%;
-    }
-
-    .demo-window {
-      animation: settle linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 90%;
-    }
-
-    .closing-word span + span {
-      animation: reflect linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 50%;
-    }
-  }
-}
-
-@keyframes scroll-by {
-  to {
-    transform: translateX(-100%);
+    animation: slide-in 0.25s var(--ease) backwards;
   }
 }
 
@@ -993,25 +842,6 @@
   }
 }
 
-@keyframes light-up {
-  from {
-    color: #3a4147;
-  }
-}
-
-@keyframes settle {
-  from {
-    transform: translateY(80px) scale(0.92);
-  }
-}
-
-@keyframes reflect {
-  from {
-    opacity: 0;
-    transform: scaleY(-0.4) translateY(40%);
-  }
-}
-
 /* ---------------------------------------------------------------- Phone */
 
 @media (max-width: 860px) {
@@ -1026,6 +856,11 @@
   /* Two short lines, so it stays clear of the "they sell" label. */
   .landing .hero-note {
     max-width: 10.5em;
+  }
+
+  /* It would be cut in half at the edge. */
+  .moon {
+    display: none;
   }
 
   .lake-labels {
@@ -1195,4 +1030,50 @@
     color: var(--moon);
     content: 'koda: ';
   }
+}
+
+/* ---------------------------------------------------- Privacy and terms */
+
+.legal {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(40px, 6vw, 72px) 20px clamp(56px, 7vw, 96px);
+}
+
+.legal h1 {
+  margin-bottom: 8px;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: -0.03em;
+}
+
+.legal section {
+  margin-top: 36px;
+}
+
+.landing .legal h2 {
+  margin-bottom: 8px;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+.legal div {
+  color: var(--mist);
+}
+
+.legal strong,
+.legal div a {
+  color: var(--ink);
+}
+
+.legal ul {
+  display: grid;
+  gap: 8px;
+  margin-block: 14px;
+  padding-left: 1.25em;
+  list-style: disc;
+}
+
+/* The privacy and terms pages have no menu, so the button goes right. */
+.site-bar > .wordmark:has(+ .button) {
+  margin-right: auto;
 }

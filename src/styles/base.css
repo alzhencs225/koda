@@ -11,10 +11,10 @@
   --loss: #ff8a78;
   --up: #2fb57c;
   --down: #e8604c;
-  --radius: 18px;
+  --radius: 8px;
+  /* For panels and dialogs, which are bigger. */
+  --radius-large: 12px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* Goes a little past the end and settles back. */
-  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
   color-scheme: dark;
 }
 
@@ -79,7 +79,7 @@ button,
   min-height: 44px;
   padding: 8px 18px;
   border: 1px solid var(--edge);
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: transparent;
   font-weight: 550;
   text-decoration: none;
@@ -91,48 +91,14 @@ button,
 .button {
   position: relative;
   transition:
-    transform 0.45s var(--spring),
-    border-color 0.2s,
-    background-color 0.25s,
-    color 0.2s;
+    border-color 0.15s,
+    background-color 0.15s,
+    color 0.15s;
 }
 
-/* A soft light that follows the pointer. See trackPointer. */
-:is(button, .button)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    90px circle at var(--x, 50%) var(--y, 50%),
-    rgb(255 255 255 / 26%),
-    transparent
-  );
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s;
-}
-
-:is(button, .button):hover {
+:is(button, .button):hover:not(:disabled) {
   border-color: var(--ink);
-  transform: translateY(-2px);
-}
-
-:is(button, .button):hover::after {
-  opacity: 1;
-}
-
-:is(button, .button):active {
-  transform: scale(0.94);
-  transition-duration: 0.08s;
-}
-
-button:disabled {
-  transform: none;
-}
-
-button:disabled::after {
-  display: none;
+  background: var(--raised);
 }
 
 .primary {
@@ -141,21 +107,14 @@ button:disabled::after {
   color: var(--night);
 }
 
-.primary:hover {
-  border-color: var(--moon);
-}
-
-.primary::after {
-  background: radial-gradient(
-    90px circle at var(--x, 50%) var(--y, 50%),
-    rgb(255 255 255 / 75%),
-    transparent
-  );
+:is(button, .button).primary:hover:not(:disabled) {
+  border-color: #ffe07a;
+  background: #ffe07a;
 }
 
 .large {
-  min-height: 54px;
-  padding-inline: 28px;
+  min-height: 52px;
+  padding-inline: 24px;
   font-size: 1.0625rem;
 }
 
@@ -204,11 +163,6 @@ button:disabled {
 
 .wordmark svg {
   width: 28px;
-  transition: transform 0.6s var(--spring);
-}
-
-.wordmark:hover svg {
-  transform: rotate(180deg);
 }
 
 .face {
@@ -311,18 +265,11 @@ button:disabled {
   .switch,
   .switch::before {
     transition:
-      left 0.4s var(--spring),
+      left 0.2s var(--ease),
       width 0.2s,
       background-color 0.2s;
   }
 
-  .switch:active::before {
-    width: 24px;
-  }
-
-  .switch:checked:active::before {
-    left: 16px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -337,7 +284,7 @@ button:disabled {
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(34px);
+    transform: translateY(8px);
   }
 }
 
@@ -350,7 +297,7 @@ button:disabled {
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateY(-14px);
+    transform: translateY(-6px);
   }
 }
 
@@ -366,7 +313,7 @@ button:disabled {
 }
 
 ::view-transition-new(root) {
-  animation: page-in 0.4s var(--ease) both;
+  animation: page-in 0.2s var(--ease) both;
 }
 
 ::view-transition-group(tab-pill) {
@@ -383,6 +330,5 @@ button:disabled {
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
   }
 }

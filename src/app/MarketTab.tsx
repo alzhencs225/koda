@@ -99,11 +99,11 @@ function MarketTab({ mode, account, linked }: MarketTabProps) {
       <div className="page-head">
         <h1>market</h1>
         <p>
-          real coins at real prices. click one for its chart, its safety checks
-          and who is buying.{' '}
+          real coins at real prices. open one for its chart, what its maker can
+          still do, and who is trading it.{' '}
           {mode === 'practice'
-            ? 'you buy with pretend money.'
-            : 'you buy with your own sol.'}
+            ? 'orders here use pretend money.'
+            : 'orders here use your own sol.'}
         </p>
       </div>
 
@@ -167,10 +167,10 @@ function MarketTab({ mode, account, linked }: MarketTabProps) {
                 </p>
                 <button
                   type="button"
-                  aria-label={`buy ${quote.symbol}`}
+                  aria-label={`open ${quote.symbol}`}
                   onClick={() => setPicked({ id, quote })}
                 >
-                  buy
+                  open
                 </button>
               </li>
             ))}

@@ -10,10 +10,11 @@ import LiveDemo from './LiveDemo'
 import RealTrades from './RealTrades'
 import RulesDemo from './RulesDemo'
 import SafetyPromise from './SafetyPromise'
+import SiteFooter from './SiteFooter'
 import TargetDemo from './TargetDemo'
 import TradeStory from './TradeStory'
 
-const PROMISE =
+const WHY =
   'i cannot watch traders all day, so i built something that can. koda follows ones that you pick, copies all the moves that pass your rules, and tells you why it skipped the rest.'
 
 const MODES: {
@@ -28,7 +29,7 @@ const MODES: {
     text: 'trade the real solana market with a pretend $1,000.',
     facts: [
       'real coins and real prices',
-      'buy coins yourself, or copy any wallet',
+      'pick coins yourself, or copy any wallet',
       'no wallet and no sol needed',
     ],
   },
@@ -73,7 +74,7 @@ const QUESTIONS = [
   {
     question: 'how do i find someone to copy?',
     answer:
-      'press "look for traders" in the app. koda finds wallets that take money out of today\'s top gainers, reads their past trades, and works out what copying them would have made you. it also warns you about lucky wins and trades that are too fast to copy. the past does not say what comes next.',
+      'press "look for traders" in the app. koda finds wallets that took money out of today\'s biggest risers, reads their past trades, and works out what copying them would have done. it points out results that hang on one coin, and trades that are too fast to copy. the past does not say what comes next.',
   },
   {
     question: 'how much does each copy cost?',
@@ -101,9 +102,9 @@ const QUESTIONS = [
       'yes, the website works on a phone. and if you run the bot on your computer, you can write to it in telegram: buy, sell, copy a wallet or ask for a report. that part is pretend money only.',
   },
   {
-    question: 'will copying a good trader make me money?',
+    question: 'will copying someone make me money?',
     answer:
-      'it can. when they win, you win a little less, because a copy lands a moment later. when they lose, so do you, so pick traders you believe in and let your rules and your stop loss do their job.',
+      'nobody can promise that. when they win, you win a little less, because a copy lands a moment later. when they lose, so do you. that is why practice comes first.',
   },
 ]
 
@@ -137,7 +138,7 @@ const COMPARISON = [
   },
   {
     what: 'while the page is closed',
-    koda: 'a free bot on your computer tells you within seconds, with a link to buy. it trades pretend money by itself',
+    koda: 'a free bot on your computer tells you within seconds, with a link that opens the coin. it trades pretend money by itself',
     mofo: 'its telegram bot trades for you',
   },
   {
@@ -168,9 +169,9 @@ function LandingPage() {
       <header className="site-bar">
         <Wordmark href="#/" />
         <nav aria-label="site">
-          <a href="#safety">safety</a>
-          <a href="#trades">real trades</a>
           <a href="#how">how it works</a>
+          <a href="#safety">security</a>
+          <a href="#trades">real trades</a>
           <a href="#rules">rules</a>
           <a href="#modes">practice and live</a>
           <a href="#questions">questions</a>
@@ -178,7 +179,6 @@ function LandingPage() {
         <a className="button primary" href="#/app">
           open app
         </a>
-        <span className="scroll-bar" aria-hidden="true" />
       </header>
 
       <main>
@@ -189,12 +189,16 @@ function LandingPage() {
               <span>they trade.</span> <span>koda mirrors it.</span>
             </h1>
             <p>
-              <strong>stop overthinking. start copying.</strong>{' '}
-              pick the traders you like, and koda buys when they buy and sells
-              when they sell, inside limits you set.
+              pick a solana wallet to follow. when it trades, koda makes the same
+              trade for you, inside limits you set, and tells you why it skipped
+              one.
             </p>
-            <a className="button primary large" href="#/app">
-              start copying
+            <a
+              className="button primary large"
+              href="#/app"
+              onClick={openIn('practice')}
+            >
+              try it with a pretend $1,000
             </a>
             <p className="hero-note">
               free, open source, no account needed.{' '}
@@ -203,25 +207,23 @@ function LandingPage() {
           </div>
         </section>
 
-        <section className="promise">
+        <section className="why">
           <p>
-            {PROMISE.split(' ').map((word, index) => (
-              <span key={index}>{word} </span>
-            ))}
+            {WHY}
           </p>
         </section>
+
+        <TradeStory />
 
         <SafetyPromise />
 
         <RealTrades />
 
-        <TradeStory />
-
         <section className="band demo-band">
-          <h2 className="rise">watch it work, right here.</h2>
-          <p className="lead rise">
-            the same autopilot as in the app, copying five made-up traders in a
-            made-up market. this is one of its good runs.
+          <h2>the autopilot, running here</h2>
+          <p className="lead">
+            the same code as in the app, copying five made-up traders in a made-up
+            market. koda played 40 runs and shows you one of the good ones.
           </p>
           <LiveDemo />
         </section>
@@ -235,10 +237,10 @@ function LandingPage() {
         <TargetDemo />
 
         <section className="band crew">
-          <h2 className="rise">meet the demo crew.</h2>
+          <h2>the demo crew</h2>
           <ul>
             {SAMPLE_TRADERS.map((trader) => (
-              <li key={trader.id} className="rise">
+              <li key={trader.id}>
                 <TraderFace id={trader.id} />
                 <h3>
                   {trader.name}, the {trader.style}
@@ -250,10 +252,10 @@ function LandingPage() {
         </section>
 
         <section id="modes" className="band modes-band">
-          <h2 className="rise">practice first. go live when you like.</h2>
+          <h2>practice and live</h2>
           <div className="mode-cards">
             {MODES.map(({ mode, title, text, facts }) => (
-              <article key={mode} className={`mode-card ${mode} rise`}>
+              <article key={mode} className={`mode-card ${mode}`}>
                 <h3>{title}</h3>
                 <p>{text}</p>
                 <ul>
@@ -274,12 +276,12 @@ function LandingPage() {
         </section>
 
         <section id="compare" className="band compare">
-          <h2 className="rise">koda or mofo.gg?</h2>
-          <p className="lead rise">
-            both copy traders. koda is the careful one: free, open source, and
-            it never holds your keys. mofo buys for you while you are away. koda tells you, and you decide.
+          <h2>koda and mofo.gg</h2>
+          <p className="lead">
+            both copy traders. mofo trades for you while you are away, from a
+            wallet it makes. koda asks you each time, and never holds your keys.
           </p>
-          <div className="compare-table rise" tabIndex={0} role="region" aria-label="koda and mofo.gg compared">
+          <div className="compare-table" tabIndex={0} role="region" aria-label="koda and mofo.gg compared">
             <table>
               <thead>
                 <tr>
@@ -306,7 +308,7 @@ function LandingPage() {
         </section>
 
         <section id="questions" className="band questions">
-          <h2>good questions.</h2>
+          <h2>questions</h2>
           <div>
             {QUESTIONS.map((item) => (
               <details key={item.question} name="questions">
@@ -318,31 +320,18 @@ function LandingPage() {
         </section>
 
         <section className="closing">
-          <p className="closing-word" aria-hidden="true">
-            <span>koda</span>
-            <span>koda</span>
-          </p>
-          <h2>stop overthinking. start copying.</h2>
-          <a className="button primary large" href="#/app">
-            open the app
+          <h2>try it without a wallet, an email or any money.</h2>
+          <a
+            className="button primary large"
+            href="#/app"
+            onClick={openIn('practice')}
+          >
+            open practice mode
           </a>
         </section>
       </main>
 
-      <footer className="site-footer">
-        <Wordmark href="#/" />
-        <p>
-          not financial advice, and trades can lose money. koda.gg is not
-          connected to fomo, pump.fun or jupiter.
-        </p>
-        <a
-          href="https://github.com/alzhencs225/koda"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          source code
-        </a>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

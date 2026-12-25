@@ -1,4 +1,4 @@
-import { formatSignedPercent, formatUsd } from '../utils/format'
+import { formatUsd } from '../utils/format'
 import chartData from './charts.json'
 import data from './trades.json'
 import WinChart from './WinChart'
@@ -9,9 +9,6 @@ import WinChart from './WinChart'
 const charts: Record<string, number[][]> = chartData
 
 type Trade = (typeof data.sample)[number]
-
-const changeOf = (trade: Trade) =>
-  (trade.returnedUsd / trade.paidUsd - 1) * 100
 
 const usd = (value: number) => formatUsd(value).replace('.00', '')
 
@@ -36,39 +33,19 @@ const winners: Trade[] = data.winners
   .slice(0, 6)
   .filter((trade) => charts[trade.sell])
 
-// Every winning trade we have on file, biggest first.
-const wins: Trade[] = [...data.winners, ...data.sample]
-  .filter((trade) => changeOf(trade) > 0)
-  .sort((a, b) => changeOf(b) - changeOf(a))
-
-function Ticker() {
-  const items = wins.map((trade) => (
-    <li key={trade.sell}>
-      <strong>{trade.symbol}</strong>
-      <span className="gain">{formatSignedPercent(changeOf(trade))}</span>
-    </li>
-  ))
-  return (
-    <div className="ticker">
-      <ul>{items}</ul>
-      {/* A second copy makes the loop seamless. */}
-      <ul aria-hidden="true">{items}</ul>
-    </div>
-  )
-}
-
-/** Six big wins, each with a link to its transactions. */
+/** Six of the biggest wins on file, and the page says that they were picked. */
 function RealTrades() {
   return (
     <section id="trades" className="band trades-band">
-      <h2 className="rise">you could have been in these.</h2>
-      <p className="lead rise">
-        six big wins by real solana wallets. copy the right wallet and koda
-        buys when it buys. check every one on solscan.
+      <h2>six real trades, replayed</h2>
+      <p className="lead">
+        real wallets, real prices, and a link to each transaction. koda picked
+        these because they went up a lot. most trades do not, and old results do
+        not predict new ones.
       </p>
       <ul className="winners">
         {winners.map((trade, index) => (
-          <li key={trade.sell} className="rise">
+          <li key={trade.sell}>
             <p>{trade.symbol}</p>
             <WinChart
               symbol={trade.symbol}
@@ -108,8 +85,6 @@ function RealTrades() {
         geckoterminal. the number is what the wallet made. it can differ from the
         line, because most of them bought and sold in several parts.
       </p>
-      <p className="sample-note rise">recent wins</p>
-      <Ticker />
     </section>
   )
 }

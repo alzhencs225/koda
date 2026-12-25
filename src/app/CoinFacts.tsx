@@ -59,30 +59,28 @@ function CoinFacts({ mode, account, mint, pool }: CoinFactsProps) {
 
   return (
     <>
-      <ul className="checks" aria-label="safety checks">
+      <ul className="checks" aria-label="what the maker can still do">
         {facts ? (
           <>
-            <li className={facts.canMint ? 'bad' : 'good'}>
+            <li>
               {facts.canMint
                 ? 'the maker can still create more coins'
                 : 'nobody can create more coins'}
             </li>
-            <li className={facts.canFreeze ? 'bad' : 'good'}>
+            <li>
               {facts.canFreeze
-                ? 'the maker can stop you from selling'
-                : 'nobody can freeze your coins'}
+                ? 'the maker can freeze it, and then you cannot sell'
+                : 'nobody can freeze it'}
             </li>
             {facts.traps.map((trap) => (
-              <li key={trap} className="bad">
-                {trap}
-              </li>
+              <li key={trap}>{trap}</li>
             ))}
           </>
         ) : (
           <li>
             {facts === undefined
-              ? 'checking the coin on solana.'
-              : 'could not check this coin. be careful.'}
+              ? 'reading the coin from solana.'
+              : 'could not read this coin from solana.'}
           </li>
         )}
       </ul>
@@ -158,8 +156,7 @@ function CoinFacts({ mode, account, mint, pool }: CoinFactsProps) {
               })}
             </ul>
             <p className="fine">
-              the biggest spenders among the latest trades. some are bots, so
-              look before you copy.
+              the biggest spenders among the latest trades. some are bots.
             </p>
           </>
         )}

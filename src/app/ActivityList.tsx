@@ -91,10 +91,10 @@ function ActivityList({ items, onBuy }: ActivityListProps) {
                       <button
                         type="button"
                         className="link quiet"
-                        aria-label={`buy anyway: ${item.symbol}`}
+                        aria-label={`open the coin: ${item.symbol}`}
                         onClick={() => onBuy(item)}
                       >
-                        buy anyway
+                        open the coin
                       </button>
                     )}
                   </p>

@@ -36,10 +36,20 @@ const isEntry = (value: unknown): value is BoardEntry => {
   )
 }
 
+/** What older versions of koda called the same results. */
+const OLD_NAMES: Record<string, Report['verdict']> = {
+  'worth a look': 'no warnings',
+  'be careful': 'has warnings',
+}
+const renamed = (entry: BoardEntry): BoardEntry => ({
+  ...entry,
+  verdict: OLD_NAMES[entry.verdict] ?? entry.verdict,
+})
+
 export function readBoard(text: string | null): BoardEntry[] {
   try {
     const list: unknown = JSON.parse(text ?? '[]')
-    return Array.isArray(list) ? list.filter(isEntry) : []
+    return Array.isArray(list) ? list.filter(isEntry).map(renamed) : []
   } catch {
     return []
   }

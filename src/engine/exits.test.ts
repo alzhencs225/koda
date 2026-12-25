@@ -119,12 +119,12 @@ describe('new rules', () => {
     expect(openPositions(fine)).toHaveLength(1)
   })
 
-  it('skips coins that are unsafe or could not be checked', () => {
+  it('skips coins their maker controls, and ones that could not be checked', () => {
     const trap = 'the maker can stop you from selling'
     const unsafe = buy(createAccount(), {}, { dangers: [trap] })
     expect(lastReason(unsafe).text).toBe(trap)
     const unknown = buy(createAccount(), {}, { dangers: null })
-    expect(lastReason(unknown).topic).toBe('coin safety unknown')
+    expect(lastReason(unknown).topic).toBe('maker control unknown')
     const safe = buy(createAccount(), {}, { dangers: [] })
     expect(openPositions(safe)).toHaveLength(1)
   })

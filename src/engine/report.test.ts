@@ -67,7 +67,7 @@ describe('a report', () => {
       trade('sell', `c${i}`, 10, 10.1, i * 60 + 1, 1),
     ]).flat()
     const report = makeReport(trades, {}, 50)
-    expect(report.verdict).toBe('be careful')
+    expect(report.verdict).toBe('has warnings')
     expect(report.warnings.join()).toContain('a copy lands too late')
     expect(report.warnings.join()).toContain('copies of these trades lost')
   })

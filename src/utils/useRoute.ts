@@ -4,7 +4,7 @@ import { isSolanaAddress } from './validation'
 
 export type Tab = 'autopilot' | 'market' | 'traders' | 'rules' | 'settings'
 
-export type Route = { page: 'landing' } | {
+export type Route = { page: 'landing' | 'privacy' | 'terms' } | {
   page: 'app'
   tab: Tab
   /** A coin to open, from a link such as #/app/market/<address>. */
@@ -25,6 +25,7 @@ const TABS: readonly Tab[] = [
  */
 export function parseRoute(hash: string): Route {
   const [root, name, coin] = hash.replace(/^#\/?/, '').split('/')
+  if (root === 'privacy' || root === 'terms') return { page: root }
   if (root !== 'app') return { page: 'landing' }
   const tab = TABS.find((item) => item === name) ?? 'autopilot'
   // Anyone can write a link, so only a plain address gets through.

@@ -30,10 +30,10 @@ function RulesDemo() {
   return (
     <>
       <div>
-        <h2>you set the rules. koda sticks to them.</h2>
+        <h2>your rules decide what gets copied</h2>
         <p>
-          copying someone does not mean copying everything. flip a rule or
-          change a number and watch what gets through.
+          flip a rule or change a number, and see which of these five trades
+          still get through.
         </p>
         <div className="rows">
           {COIN_RULE_TEXT.map(({ key, ...text }) => (

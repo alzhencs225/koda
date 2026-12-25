@@ -50,7 +50,8 @@ export interface Report {
   /** What you would have made with the same amount on every coin. */
   copyUsd: number
   warnings: string[]
-  verdict: 'worth a look' | 'be careful' | 'too little to judge'
+  /** Only counts warnings. It never says what you should do. */
+  verdict: 'no warnings' | 'has warnings' | 'too little to judge'
 }
 
 /** Less than this is dust that they will never sell. */
@@ -148,8 +149,12 @@ function findWarnings(report: Omit<Report, 'warnings' | 'verdict'>): string[] {
   } else if (openUsd < 0 && -openUsd > profitUsd) {
     warnings.push('they lose more on coins they still hold than they won')
   }
-  if (profitUsd > 0 && report.copyUsd < 0) {
-    warnings.push('they made money, but copies of these trades lost some')
+  if (report.copyUsd < 0) {
+    warnings.push(
+      profitUsd > 0
+        ? 'they made money, but copies of these trades lost some'
+        : 'copies of these trades lost money',
+    )
   }
   return warnings
 }
@@ -198,15 +203,14 @@ export function makeReport(
     ),
   }
   const warnings = findWarnings(facts)
-  const good = facts.copyUsd > 0 && warnings.length === 0
   return {
     ...facts,
     warnings,
     verdict:
       facts.finished < FEW_ROUNDS
         ? 'too little to judge'
-        : good
-          ? 'worth a look'
-          : 'be careful',
+        : warnings.length === 0
+          ? 'no warnings'
+          : 'has warnings',
   }
 }

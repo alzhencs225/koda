@@ -258,7 +258,7 @@ export async function report(rpcUrl: string, words: string[]): Promise<string> {
       `${shortAddress(address)}: ${found.verdict}`,
       `${found.won} of ${found.finished} coins won`,
       `copying all ${found.rounds.length} coins with $${REPORT_SIZE_USD} each: ${formatSignedUsd(found.copyUsd)}`,
-      ...found.warnings.map((warning) => `⚠️ ${warning}`),
+      ...found.warnings.map((warning) => `- ${warning}`),
       'the past does not say what comes next.',
     ].join('\n')
   } catch {
