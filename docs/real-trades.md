@@ -31,6 +31,7 @@ listed under "your real trades", with a button to sell it.
 - A stop loss works only if the page is open and you approve the sale. A price can
   also fall faster than anyone can sell.
 - Selling half at the take profit works only in practice.
+- If you sold a part somewhere else, koda sells what is still in your wallet.
 - The [koda bot](bot.md) makes pretend trades only.
 
 ### Why not without asking?
