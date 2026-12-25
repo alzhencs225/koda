@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RealBook, RealTrade } from '../engine/realPlan'
+import { cleanDate } from '../utils/clean'
+import { isSolanaAddress } from '../utils/validation'
 import { flushVault, onVaultChange, refresh, vault } from './vault'
 
 // Real trades are saved apart from the practice and live accounts.
@@ -14,9 +16,11 @@ const EMPTY: RealBook = {
   trades: [],
 }
 
-const isAmount = (value: unknown) =>
+const isAmount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
 const isText = (value: unknown) => typeof value === 'string'
+const isAddress = (value: unknown) =>
+  typeof value === 'string' && isSolanaAddress(value)
 const isMissingOr = (check: (value: unknown) => boolean) => (value: unknown) =>
   value === undefined || check(value)
 
@@ -24,7 +28,10 @@ function isTrade(value: unknown): value is RealTrade {
   if (typeof value !== 'object' || value === null) return false
   const item = value as Record<string, unknown>
   return (
-    ['id', 'at', 'wallet', 'mint', 'symbol'].every((key) => isText(item[key])) &&
+    ['id', 'symbol'].every((key) => isText(item[key])) &&
+    cleanDate(item.at) !== null &&
+    isAddress(item.wallet) &&
+    isAddress(item.mint) &&
     (item.side === 'buy' || item.side === 'sell') &&
     ['asking', 'sent', 'done', 'failed', 'declined', 'unsure'].includes(
       item.status as string,
@@ -40,18 +47,26 @@ function isTrade(value: unknown): value is RealTrade {
   )
 }
 
-/** Null when the saved text cannot be trusted. */
+/**
+ * Null when the saved text is no book at all. When only a part is wrong, the
+ * good trades stay, and you have to agree to your limits again before koda
+ * prepares another real trade.
+ */
 export function readBook(text: string | null): RealBook | null {
   if (text === null) return EMPTY
   try {
-    const book = JSON.parse(text) as RealBook
+    const book = JSON.parse(text) as Partial<RealBook>
+    if (!Array.isArray(book.trades)) return null
+    const trades = book.trades.filter(isTrade)
+    const { agreed, maxTradeUsd, maxDayUsd } = book
     const fits =
-      typeof book.agreed === 'boolean' &&
-      isAmount(book.maxTradeUsd) &&
-      isAmount(book.maxDayUsd) &&
-      Array.isArray(book.trades) &&
-      book.trades.every(isTrade)
-    return fits ? book : null
+      typeof agreed === 'boolean' &&
+      isAmount(maxTradeUsd) &&
+      isAmount(maxDayUsd) &&
+      trades.length === book.trades.length
+    return fits
+      ? { agreed, maxTradeUsd, maxDayUsd, trades }
+      : { ...EMPTY, trades }
   } catch {
     return null
   }

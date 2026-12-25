@@ -14,6 +14,7 @@ import {
   formatUsd,
   toneOf,
 } from '../utils/format'
+import { isSignature } from '../utils/validation'
 import ActivityList from './ActivityList'
 import BuyDialog from './BuyDialog'
 import type { PickedCoin } from './BuyDialog'
@@ -201,7 +202,7 @@ function LiveDesk({ account, real, wallet, status }: LiveDeskProps) {
                       {trade.note && `: ${trade.note}`}, {formatTime(trade.at)}
                       {worth !== null &&
                         `, now worth about ${formatUsd(worth)} (${formatSignedPercent((worth / trade.usd - 1) * 100)})`}
-                      {trade.signature && (
+                      {isSignature(trade.signature) && (
                         <>
                           ,{' '}
                           <a

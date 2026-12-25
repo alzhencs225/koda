@@ -107,6 +107,8 @@ if (koda.isLockedBackup(text)) {
   text = await koda.unlockBackup(text, password)
   if (text === null) stop(`KODA_BACKUP_PASSWORD does not open ${source}.`)
 }
+const rpcProblem = koda.checkRpcUrl(env.KODA_RPC_URL ?? '')
+if (rpcProblem) stop(`KODA_RPC_URL in ${SETTINGS}: ${rpcProblem}`)
 let state = koda.readBackup(text, env.KODA_RPC_URL ?? '')
 if (!state) stop(`${source} does not fit this version of koda. save a new backup.`)
 if (source === BACKUP && existsSync(SAVED)) renameSync(SAVED, 'koda-bot.old.json')

@@ -36,8 +36,8 @@ export async function unlockBackup(
 }
 
 /**
- * Reads a backup file, or returns null when it is not one. Autopilot comes back
- * paused, so nothing trades before you have looked.
+ * Reads a backup file, or returns null when it is not one. It opens in practice
+ * with autopilot paused, so nothing trades before you have looked.
  */
 export function readBackup(text: string, rpcUrl: string): AppState | null {
   let parsed: unknown
@@ -50,6 +50,7 @@ export function readBackup(text: string, rpcUrl: string): AppState | null {
   const state = upgradeMarket(parsed)
   return {
     ...state,
+    mode: 'practice',
     rpcUrl,
     practice: { ...state.practice, autopilot: false },
     live: { ...state.live, autopilot: false },

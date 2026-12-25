@@ -13,7 +13,7 @@ import {
   vaultMode,
 } from '../state/vault'
 import type { VaultMode } from '../state/vault'
-import { download } from '../utils/download'
+import { download, readFile } from '../utils/download'
 import AccountDialog from './AccountDialog'
 import PasswordFields from './PasswordFields'
 
@@ -66,7 +66,7 @@ function LockSettings() {
     const [picked] = event.target.files ?? []
     event.target.value = ''
     if (!picked) return
-    const items = readVaultFile(await picked.text())
+    const items = readVaultFile(await readFile(picked))
     setFound(items)
     setNote(
       items ? null : { text: 'that is not a koda account file.', bad: true },

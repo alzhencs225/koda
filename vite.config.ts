@@ -17,6 +17,9 @@ const RULES = [
   "connect-src 'self' https: wss:",
   "base-uri 'none'",
   "form-action 'none'",
+  // The browser itself refuses code that writes text into the page as html.
+  "require-trusted-types-for 'script'",
+  "trusted-types 'none'",
 ].join('; ')
 
 const securityRules = (): Plugin => ({

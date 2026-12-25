@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ActivityItem } from '../types/koda'
 import { formatSignedUsd, formatTime, formatUsd, toneOf } from '../utils/format'
+import { isSignature } from '../utils/validation'
 
 const FILTERS = [
   { id: 'all', label: 'all' },
@@ -77,7 +78,7 @@ function ActivityList({ items, onBuy }: ActivityListProps) {
                   ))}
                   <p className="event-foot">
                     <time dateTime={item.at}>{formatTime(item.at)}</time>
-                    {item.signature && (
+                    {isSignature(item.signature) && (
                       <a
                         href={`https://solscan.io/tx/${item.signature}`}
                         target="_blank"

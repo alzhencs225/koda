@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Report } from '../engine/report'
+import { cleanDate } from '../utils/clean'
+import { isSolanaAddress } from '../utils/validation'
 import { onVaultChange, vault } from './vault'
 
 // Your own leaderboard: the result of every report you made. It stays in this
@@ -24,7 +26,10 @@ const isEntry = (value: unknown): value is BoardEntry => {
   if (typeof value !== 'object' || value === null) return false
   const item = value as Record<string, unknown>
   return (
-    ['wallet', 'at', 'verdict'].every((key) => typeof item[key] === 'string') &&
+    typeof item.wallet === 'string' &&
+    isSolanaAddress(item.wallet) &&
+    cleanDate(item.at) !== null &&
+    typeof item.verdict === 'string' &&
     ['coins', 'finished', 'won', 'perCoinPct'].every((key) =>
       Number.isFinite(item[key]),
     )

@@ -10,7 +10,7 @@ import {
 } from '../state/backup'
 import { getState, update } from '../state/store'
 import type { AppState } from '../types/koda'
-import { download } from '../utils/download'
+import { download, readFile } from '../utils/download'
 import PasswordFields from './PasswordFields'
 
 const UNREADABLE =
@@ -30,7 +30,7 @@ function Backup() {
     const file = input.files?.[0]
     if (!file) return
     setNote(null)
-    const text = await file.text().catch(() => '')
+    const text = await readFile(file)
     // Lets you pick the same file again.
     input.value = ''
     if (isLockedBackup(text)) setLocked(text)

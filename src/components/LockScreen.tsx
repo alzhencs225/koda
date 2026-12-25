@@ -1,8 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { eraseVault, unlockVault, vaultMode } from '../state/vault'
 import { cleanUsername, readWords } from '../state/words'
 import Wordmark from './Wordmark'
+
+const FREE_TRIES = 5
+const MAX_WAIT_S = 60
+
+/**
+ * Slows down someone who guesses by hand. A program that copied the saved data
+ * does not use this page: against that, only a long secret helps.
+ */
+const waitAfter = (misses: number) =>
+  misses < FREE_TRIES ? 0 : Math.min(MAX_WAIT_S, 5 * 2 ** (misses - FREE_TRIES))
 
 /** Sign in with a username and 12 words, or only a password. */
 function LockScreen({ onOpen }: { onOpen: () => void }) {
@@ -13,6 +23,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [forgot, setForgot] = useState(false)
+  const misses = useRef(0)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -29,11 +40,13 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
     setError(null)
     try {
       if (await unlockVault(login)) return onOpen()
-      setError(
-        isAccount
-          ? 'that username and those words do not fit together.'
-          : 'that is not the right password.',
-      )
+      const problem = isAccount
+        ? 'that username and those words do not fit together.'
+        : 'that is not the right password.'
+      misses.current += 1
+      const wait = waitAfter(misses.current)
+      setError(wait ? `${problem} try again in ${wait} seconds.` : problem)
+      if (wait) await new Promise((done) => setTimeout(done, wait * 1000))
     } catch {
       setError('koda could not open your saved data.')
     }
@@ -99,7 +112,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
           </p>
         )}
         <button type="submit" className="primary large" disabled={busy}>
-          {busy ? 'opening' : isAccount ? 'sign in' : 'open'}
+          {busy ? 'one moment' : isAccount ? 'sign in' : 'open'}
         </button>
       </form>
       {!forgot ? (

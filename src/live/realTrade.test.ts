@@ -205,6 +205,66 @@ it('refuses other amounts, prices, fees and kinds of swap', () => {
   )
 })
 
+it('catches a change to any byte that matters', () => {
+  const steps: Step[] = [
+    [OPENER, [ME, SOL, ME], [1]],
+    pay(IN),
+    [TOKEN, [SOL], [17]],
+    swap(),
+    [TOKEN, [SOL, ME, ME], [9]],
+  ]
+  const good = transaction(steps)
+  const passes = (at: number, value: number) => {
+    const changed = good.slice()
+    changed[at] = value
+    try {
+      checkSwap(changed, expected)
+      return true
+    } catch {
+      return false
+    }
+  }
+  // Where each part sits: the message starts after one empty signature.
+  const keysAt = 1 + 64 + 5
+  const stepsAt = keysAt + KEYS.length * 32 + 32
+  const harmless = (at: number) =>
+    // The empty signature, the read-only counts, the unused address of the
+    // thief, and the recent block. None of them can move your coins.
+    (at >= 1 && at < 65) ||
+    at === 67 ||
+    at === 68 ||
+    (at >= keysAt + THIEF * 32 && at < keysAt + (THIEF + 1) * 32) ||
+    (at >= keysAt + BUDGET * 32 && at < keysAt + (BUDGET + 1) * 32) ||
+    (at >= keysAt + STRANGE * 32 && at < keysAt + (STRANGE + 1) * 32) ||
+    (at >= keysAt + KEYS.length * 32 && at < stepsAt)
+  const missed = []
+  for (let at = 0; at < stepsAt; at += 1) {
+    if (!harmless(at) && passes(at, good[at] ^ 1)) missed.push(at)
+  }
+  expect(missed).toEqual([])
+
+  // Inside the swap itself, every other value of every number that matters.
+  const swapAt = good.findIndex((_, at) =>
+    ROUTE.every((byte, i) => good[at + i] === byte),
+  )
+  const end = swapAt + 8 + 4 + 19
+  const cases: [number, (value: number) => boolean][] = [
+    // More coins than promised, or less slippage, is fine for you.
+    ...Array.from({ length: 8 }, (_, i) => [end - 19 + i, () => false] as [number, () => boolean]),
+    [end - 11, (value) => value >= Number(OUT & 255n)],
+    [end - 3, (value) => value <= 200],
+    [end - 2, () => false],
+    [end - 1, () => false],
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [swapAt + i, () => false] as [number, () => boolean]),
+  ]
+  for (const [at, fine] of cases) {
+    for (let value = 0; value < 256; value += 1) {
+      if (value === good[at]) continue
+      expect([at, value, passes(at, value)]).toEqual([at, value, fine(value)])
+    }
+  }
+})
+
 it('refuses anything extra', () => {
   expect(check([pay(IN), swap(), pay(1n)])).toThrow('more sol')
   expect(check([pay(1n, THIEF), swap()])).toThrow('somewhere else')

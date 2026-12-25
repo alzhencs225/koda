@@ -7,10 +7,11 @@ import {
 } from '../engine/account'
 import { addressOf, canTrade, useConnection } from '../live/wallet'
 import { useBook } from '../state/realBook'
-import { resetAccount, update, useKoda } from '../state/store'
+import { hideDropped, resetAccount, update, useKoda } from '../state/store'
 import { ordersOf } from '../engine/orders'
 import type { Mode } from '../types/koda'
 import { formatSignedUsd } from '../utils/format'
+import { download } from '../utils/download'
 import type { Tab } from '../utils/useRoute'
 import AutopilotTab from './AutopilotTab'
 import LiveDesk from './LiveDesk'
@@ -30,8 +31,18 @@ import Welcome from './Welcome'
 const TABS: Tab[] = ['autopilot', 'market', 'traders', 'rules', 'settings']
 const MODES: Mode[] = ['practice', 'live']
 
+/** For someone who wants to repair the old data by hand. */
+const RawCopy = ({ text }: { text: string }) => (
+  <button
+    type="button"
+    onClick={() => download('koda-old-data.txt', text, 'text/plain')}
+  >
+    save a copy
+  </button>
+)
+
 function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
-  const { state, damaged, saveFailed } = useKoda()
+  const { state, damaged, dropped, raw, saveFailed } = useKoda()
   const { mode } = state
   const real = useRealAutopilot()
   const connection = useConnection()
@@ -47,7 +58,7 @@ function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
     !live && state.practice.autopilot,
   )
   const liveStatus = useAutopilot('live', real.on)
-  const wallet = useBalance(addressOf(connection), linked && live)
+  const wallet = useBalance(addressOf(connection), linked && live, live)
   usePrices(
     mode,
     !account.autopilot &&
@@ -111,10 +122,24 @@ function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
         <div className="notice" role="alert">
           <p>
             your saved data could not be read, so koda started fresh. your next
-            change will replace it.
+            change will replace it, so save a copy first.
           </p>
+          {raw && <RawCopy text={raw} />}
           <button type="button" onClick={() => resetAccount(mode)}>
             reset now
+          </button>
+        </div>
+      )}
+      {Boolean(dropped) && (
+        <div className="notice" role="alert">
+          <p>
+            {dropped} saved {dropped === 1 ? 'thing' : 'things'} could not be
+            read and {dropped === 1 ? 'was' : 'were'} left out. everything else
+            is still here.
+          </p>
+          {raw && <RawCopy text={raw} />}
+          <button type="button" onClick={hideDropped}>
+            ok
           </button>
         </div>
       )}

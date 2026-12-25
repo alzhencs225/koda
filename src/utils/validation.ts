@@ -31,13 +31,33 @@ export function parseAmount(input: string): number | null {
   return Number.isFinite(value) ? value : null
 }
 
+const MAX_URL = 500
+
 /** Empty is fine, because the public connection is the default. */
 export function checkRpcUrl(url: string): string | null {
   if (url === '') return null
+  let parsed: URL
   try {
-    if (new URL(url).protocol === 'https:') return null
+    parsed = new URL(url)
   } catch {
-    // Not a URL at all. Same message as below.
+    return 'enter a full address that starts with https://'
   }
-  return 'enter a full address that starts with https://'
+  if (parsed.protocol !== 'https:') {
+    return 'enter a full address that starts with https://'
+  }
+  // Browsers refuse to ask such an address, so nothing would work.
+  if (parsed.username || parsed.password) {
+    return 'the address cannot have a username or password in front of the @.'
+  }
+  if (parsed.hash) return 'the address cannot have a # in it.'
+  if (url.length > MAX_URL || /\s/.test(url)) {
+    return 'that address is too long or has a space in it.'
+  }
+  return null
 }
+
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/
+
+/** The name of one Solana transaction, as used in links to an explorer. */
+export const isSignature = (text: unknown): text is string =>
+  typeof text === 'string' && SIGNATURE.test(text)

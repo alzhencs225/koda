@@ -9,6 +9,10 @@ interface Snapshot {
   state: AppState
   /** Saved data existed but could not be read. */
   damaged: boolean
+  /** Single things that could not be read and were left out. */
+  dropped?: number
+  /** The old text, when something in it could not be read. */
+  raw?: string
   saveFailed: boolean
 }
 
@@ -54,10 +58,13 @@ onVaultFail((failed) => {
 
 /** Starts one account over. The other mode and the settings stay. */
 export function resetAccount(mode: Mode) {
-  snapshot = { ...snapshot, damaged: false }
+  snapshot = { ...snapshot, damaged: false, dropped: 0 }
   const fresh = mode === 'live' ? createLiveAccount() : createAccount()
   update((state) => ({ ...state, [mode]: fresh }))
 }
+
+/** You read the note about things that were left out. */
+export const hideDropped = () => publish({ ...snapshot, dropped: 0 })
 
 export function getState(): AppState {
   return snapshot.state

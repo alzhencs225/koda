@@ -41,6 +41,6 @@ it('ignores damaged saved data', () => {
   expect(readBoard('nope')).toEqual([])
   expect(readBoard('{"a":1}')).toEqual([])
   expect(readBoard('[{"wallet":1}]')).toEqual([])
-  const good = withEntry([], 'a', report(30, 'worth a look'), AT)
+  const good = withEntry([], 'a'.repeat(40), report(30, 'worth a look'), AT)
   expect(readBoard(JSON.stringify(good))).toEqual(rankBoard(good))
 })

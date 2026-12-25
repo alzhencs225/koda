@@ -16,6 +16,8 @@ import type {
   TradeRules,
   ValuePoint,
 } from '../types/koda'
+import { cleanDate } from '../utils/clean'
+import { checkRpcUrl } from '../utils/validation'
 import { vault } from './vault'
 
 export const STORAGE_KEY = 'koda_state_v6'
@@ -40,6 +42,10 @@ export interface LoadResult {
   state: AppState
   /** True when saved data existed but could not be used. */
   damaged: boolean
+  /** How many single trades, traders or events were unreadable and left out. */
+  dropped?: number
+  /** The old text, so it can be rescued before a change replaces it. */
+  raw?: string
 }
 
 export function loadState(): LoadResult {
@@ -55,14 +61,18 @@ export function loadState(): LoadResult {
   if (raw === null) return { state: createDefaultState(), damaged: false }
 
   try {
-    const parsed = fillIn(JSON.parse(raw))
-    if (isAppState(parsed)) {
-      return { state: upgradeMarket(parsed), damaged: false }
+    const { state, dropped } = repair(fillIn(JSON.parse(raw)))
+    if (isAppState(state)) {
+      return {
+        state: upgradeMarket(state),
+        damaged: false,
+        ...(dropped > 0 && { dropped, raw }),
+      }
     }
   } catch {
     // Not valid JSON. Use the defaults.
   }
-  return { state: createDefaultState(), damaged: true }
+  return { state: createDefaultState(), damaged: true, ...(raw && { raw }) }
 }
 
 /** Returns false when the browser refused to save. */
@@ -106,7 +116,14 @@ export function fillIn(saved: unknown): unknown {
 type Check<T> = (value: unknown) => value is T
 type Shape<T> = { [K in keyof T]-?: (value: unknown) => boolean }
 
-const isText = (value: unknown) => typeof value === 'string'
+const MAX_TEXT = 1_000
+const isText = (value: unknown) =>
+  typeof value === 'string' && value.length <= MAX_TEXT
+/** Names like "constructor" exist on every object, so they are no key. */
+const isKey = (value: unknown) =>
+  isText(value) && value !== '' && !((value as string) in Object.prototype)
+/** Showing a time that is no time would stop the whole page. */
+const isTime = (value: unknown) => cleanDate(value) !== null
 const isFlag = (value: unknown) => typeof value === 'boolean'
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
@@ -126,7 +143,7 @@ const recordOf = (check: (value: unknown) => boolean) => (value: unknown) =>
   typeof value === 'object' &&
   value !== null &&
   !Array.isArray(value) &&
-  Object.values(value).every(check)
+  Object.entries(value).every(([key, item]) => isKey(key) && check(item))
 
 function shape<T>(checks: Shape<T>): Check<T> {
   return (value): value is T => {
@@ -141,7 +158,7 @@ function shape<T>(checks: Shape<T>): Check<T> {
 const isSize = (value: unknown) => isAmount(value) && value > 0
 
 const isFollow = shape<Follow>({
-  id: isText,
+  id: isKey,
   name: isText,
   active: isFlag,
   sizeMode: oneOf('fixed', 'balance', 'match'),
@@ -182,7 +199,7 @@ const isFacts = shape<BuyFacts>({
 
 const isActivityItem = shape<ActivityItem>({
   id: isText,
-  at: isText,
+  at: isTime,
   outcome: oneOf('copied', 'skipped', 'sold'),
   traderName: isText,
   symbol: isText,
@@ -190,21 +207,21 @@ const isActivityItem = shape<ActivityItem>({
   reasons: listOf(shape<Reason>({ topic: isText, text: isText })),
   facts: optional(isFacts),
   resultUsd: optional(isNumber),
-  coinId: optional(isText),
+  coinId: optional(isKey),
   signature: optional(isText),
 })
 
 const isPosition = shape<Position>({
   id: isText,
-  followId: isText,
+  followId: isKey,
   traderName: isText,
-  coinId: isText,
+  coinId: isKey,
   symbol: isText,
-  openedAt: isText,
+  openedAt: isTime,
   sizeUsd: isSize,
   entryPriceUsd: isAmount,
   exitPriceUsd: optional(isAmount),
-  closedAt: optional(isText),
+  closedAt: optional(isTime),
   takeProfitPct: optional(isAmount),
   stopLossPct: optional(isAmount),
   trailPct: optional(isAmount),
@@ -216,11 +233,11 @@ const isPosition = shape<Position>({
 
 const isOrder = shape<Order>({
   id: isText,
-  coinId: isText,
+  coinId: isKey,
   symbol: isText,
   sizeUsd: isSize,
   priceUsd: isSize,
-  placedAt: isText,
+  placedAt: isTime,
   targets: shape<Targets>({
     takeProfitPct: isAmount,
     stopLossPct: isAmount,
@@ -238,6 +255,19 @@ const isCoin = shape<Coin>({
   trail: listOf(isAmount),
 })
 
+const isPoint = shape<ValuePoint>({ at: isTime, valueUsd: isAmount })
+
+const isHolding = shape<Account['holdings'][number]>({
+  followId: isKey,
+  coinId: isKey,
+})
+
+const isSighting = shape<Account['sightings'][number]>({
+  followId: isKey,
+  coinId: isKey,
+  at: isTime,
+})
+
 const isAccount = shape<Account>({
   autopilot: isFlag,
   cashUsd: isAmount,
@@ -247,19 +277,11 @@ const isAccount = shape<Account>({
   positions: listOf(isPosition),
   orders: optional(listOf(isOrder)),
   activity: listOf(isActivityItem),
-  history: listOf(shape<ValuePoint>({ at: isText, valueUsd: isAmount })),
+  history: listOf(isPoint),
   coins: recordOf(isCoin),
   tick: isAmount,
-  holdings: listOf(
-    shape<Account['holdings'][number]>({ followId: isText, coinId: isText }),
-  ),
-  sightings: listOf(
-    shape<Account['sightings'][number]>({
-      followId: isText,
-      coinId: isText,
-      at: isText,
-    }),
-  ),
+  holdings: listOf(isHolding),
+  sightings: listOf(isSighting),
   cursors: recordOf(isText),
 })
 
@@ -267,7 +289,55 @@ export const isAppState = shape<AppState>({
   version: (value) => value === STATE_VERSION,
   market: optional(oneOf('solana')),
   mode: oneOf('practice', 'live'),
-  rpcUrl: isText,
+  rpcUrl: (value) => typeof value === 'string' && checkRpcUrl(value) === null,
   practice: isAccount,
   live: isAccount,
 })
+
+const LISTS: [keyof Account, (value: unknown) => boolean][] = [
+  ['follows', isFollow],
+  ['positions', isPosition],
+  ['orders', isOrder],
+  ['activity', isActivityItem],
+  ['history', isPoint],
+  ['holdings', isHolding],
+  ['sightings', isSighting],
+]
+
+/**
+ * Leaves out single things that cannot be read, so one bad trade never costs
+ * you all the others. Everything else still has to be right.
+ */
+function repair(saved: unknown): { state: unknown; dropped: number } {
+  if (!isLoose(saved)) return { state: saved, dropped: 0 }
+  let dropped = 0
+  const fix = (account: unknown) => {
+    if (!isLoose(account)) return account
+    const next = { ...account }
+    for (const [name, check] of LISTS) {
+      const list = next[name]
+      if (!Array.isArray(list)) continue
+      const good = list.filter(check)
+      dropped += list.length - good.length
+      next[name] = good
+    }
+    if (isLoose(next.coins)) {
+      // Prices come back by themselves, so these do not count as lost.
+      next.coins = Object.fromEntries(
+        Object.entries(next.coins).filter(
+          ([id, coin]) => isKey(id) && isCoin(coin),
+        ),
+      )
+    }
+    return next
+  }
+  const { rpcUrl } = saved
+  const usable = typeof rpcUrl === 'string' && checkRpcUrl(rpcUrl) === null
+  const state = {
+    ...saved,
+    rpcUrl: usable ? rpcUrl : '',
+    practice: fix(saved.practice),
+    live: fix(saved.live),
+  }
+  return { state, dropped }
+}
