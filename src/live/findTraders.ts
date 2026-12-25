@@ -1,4 +1,4 @@
-import { fetchTrades, scanCoins } from './scan'
+import { fetchTrades, findPool, scanCoins } from './scan'
 import type { PoolTrade } from './scan'
 
 // Finds wallets worth a closer look: they trade the coins that are rising
@@ -77,8 +77,11 @@ export async function findTraders(): Promise<Candidate[]> {
   const coins = await patiently(() => scanCoins('gainers'))
   const lists: { symbol: string; trades: PoolTrade[] }[] = []
   // One at a time, because the service refuses many questions at once.
-  for (const { pool, quote } of coins.slice(0, COINS)) {
-    const trades = await patiently(() => fetchTrades(pool), 2).catch(() => null)
+  for (const { id, pool, quote } of coins.slice(0, COINS)) {
+    const trades = await patiently(async () => {
+      const market = pool ?? (await findPool(id))
+      return market ? fetchTrades(market) : null
+    }, 2).catch(() => null)
     if (trades) lists.push({ symbol: quote.symbol, trades })
   }
   // One busy coin is fine. Nothing at all is a failure.

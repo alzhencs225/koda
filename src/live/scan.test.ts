@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { pickGainers, readBuyers, readCandles, readScan } from './scan'
+import {
+  deepestPool,
+  pickGainers,
+  readBuyers,
+  readCandles,
+  readList,
+  readScan,
+} from './scan'
 
 const pool = (address: string, token: string, price: string | null) => ({
   attributes: {
@@ -38,6 +45,43 @@ it('reads scanned coins, once each and only with a price', () => {
     buys1h: 60,
   })
   expect(readScan({})).toEqual([])
+})
+
+it('reads the lists of jupiter', () => {
+  const [coin, ...others] = readList([
+    {
+      id: 'mint',
+      symbol: 'BONK',
+      name: 'Bonk',
+      usdPrice: 2,
+      liquidity: 100,
+      mcap: 900,
+      stats1h: { priceChange: 4, numBuys: 3, numSells: 1 },
+      stats24h: { priceChange: 50, buyVolume: 30, sellVolume: 20 },
+      firstPool: { createdAt: '2026-12-25T00:00:00Z' },
+    },
+    { id: 'no price' },
+  ])
+  expect(others).toEqual([])
+  expect(coin).toMatchObject({
+    id: 'mint',
+    quote: { symbol: 'bonk', priceUsd: 2, liquidityUsd: 100 },
+    change24h: 50,
+    volume24hUsd: 50,
+    sells1h: 1,
+  })
+  expect(() => readList({ error: 'busy' })).toThrow('unclear')
+})
+
+it('picks the market with the most money for a coin', () => {
+  const market = (pairAddress: string, address: string, usd: number) => ({
+    pairAddress,
+    baseToken: { address },
+    liquidity: { usd },
+  })
+  const list = [market('a', 'x', 5), market('b', 'x', 9), market('c', 'y', 99)]
+  expect(deepestPool(list, 'x')).toBe('b')
+  expect(deepestPool([], 'x')).toBeNull()
 })
 
 it('puts candles in order and drops broken ones', () => {

@@ -104,8 +104,8 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
         <p>
           everything is saved in this browser, encrypted. the wallets you
           copy are looked up through the solana connection above. coin prices
-          and searches go to dexscreener, the scanner and charts use
-          geckoterminal, and real trades are prepared by jupiter.
+          and searches go to dexscreener, charts and buyers come from
+          geckoterminal, and jupiter has the coin lists and prepares real trades.
         </p>
         <Backup />
       </section>

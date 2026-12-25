@@ -9,7 +9,7 @@ export const PUBLIC_RPC_URL = 'https://solana-rpc.publicnode.com'
 export const SOLANA_RPC_URL = 'https://api.mainnet-beta.solana.com'
 
 const PRICE_URL = 'https://api.dexscreener.com/tokens/v1/solana'
-const POOLS_URL = 'https://api.dexscreener.com/token-pairs/v1/solana'
+export const POOLS_URL = 'https://api.dexscreener.com/token-pairs/v1/solana'
 const SEARCH_URL = 'https://api.dexscreener.com/latest/dex/search'
 const MAX_COINS_PER_REQUEST = 30
 const TIMEOUT_MS = 12_000

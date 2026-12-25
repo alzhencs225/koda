@@ -163,7 +163,7 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
         </div>
       )}
       <p className="fine">
-        real coins and prices from geckoterminal, refreshed every minute.{' '}
+        real coins and prices from jupiter, refreshed every minute.{' '}
         {scan === 'gainers' &&
           'fomo has no public list, so these are the biggest risers across solana, where fomo traders also buy. '}
         {failed && current && 'the last refresh did not work.'}

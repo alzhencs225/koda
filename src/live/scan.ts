@@ -1,10 +1,13 @@
 import type { CoinQuote } from './services'
-import { getJson } from './services'
+import { getJson, POOLS_URL } from './services'
 
 // Finds coins that are moving on Solana right now, with charts and buyers.
-// All of it is public data from GeckoTerminal.
+// The lists come from Jupiter in a single request. GeckoTerminal has the charts
+// and the buyers, and steps in for the lists. It allows only a few requests a
+// minute, so koda asks it as little as possible.
 
 const API = 'https://api.geckoterminal.com/api/v2/networks/solana'
+const LISTS_API = 'https://api.jup.ag/tokens/v2'
 /** The free service allows few requests, so answers are reused for a while. */
 const FRESH_MS = 45_000
 const STALE_MS = 5 * 60_000
@@ -15,10 +18,30 @@ const GAINER_MIN_VOLUME_USD = 50_000
 const GAINER_PAGES = [1, 2, 3]
 
 export const SCANS = [
-  { id: 'gainers', label: 'top gainers', path: 'trending_pools?duration=24h' },
-  { id: 'hot', label: 'hot now', path: 'trending_pools?duration=1h' },
-  { id: 'day', label: 'big today', path: 'trending_pools?duration=24h' },
-  { id: 'new', label: 'just launched', path: 'new_pools?page=1' },
+  {
+    id: 'gainers',
+    label: 'top gainers',
+    list: 'toptrending/24h?limit=100',
+    path: 'trending_pools?duration=24h',
+  },
+  {
+    id: 'hot',
+    label: 'hot now',
+    list: 'toptrending/1h?limit=20',
+    path: 'trending_pools?duration=1h',
+  },
+  {
+    id: 'day',
+    label: 'big today',
+    list: 'toptraded/24h?limit=20',
+    path: 'trending_pools?duration=24h',
+  },
+  {
+    id: 'new',
+    label: 'just launched',
+    list: 'recent',
+    path: 'new_pools?page=1',
+  },
 ] as const
 
 export type ScanId = (typeof SCANS)[number]['id']
@@ -26,8 +49,8 @@ export type ScanId = (typeof SCANS)[number]['id']
 export interface ScannedCoin {
   /** The coin's mint address. */
   id: string
-  /** The market the numbers come from. */
-  pool: string
+  /** The market the numbers come from, when it is known. */
+  pool?: string
   name: string
   quote: CoinQuote
   /** Percent. Null when the coin is too young to know. */
@@ -121,7 +144,8 @@ async function ask<T>(path: string): Promise<T> {
   // Two parts of a page that ask the same thing share one request.
   let request = waiting.get(path)
   if (!request) {
-    request = getJson(`${API}/${path}`).finally(() => waiting.delete(path))
+    const url = path.startsWith('https://') ? path : `${API}/${path}`
+    request = getJson(url).finally(() => waiting.delete(path))
     waiting.set(path, request)
   }
   try {
@@ -191,7 +215,67 @@ export function pickGainers(coins: ScannedCoin[]): ScannedCoin[] {
     .sort((a, b) => (b.change24h ?? 0) - (a.change24h ?? 0))
 }
 
+interface ListStats {
+  priceChange?: number
+  buyVolume?: number
+  sellVolume?: number
+  numBuys?: number
+  numSells?: number
+}
+
+interface ListedCoin {
+  id?: string
+  name?: string
+  symbol?: string
+  usdPrice?: number
+  liquidity?: number
+  mcap?: number
+  fdv?: number
+  createdAt?: string
+  firstPool?: { createdAt?: string }
+  stats1h?: ListStats
+  stats24h?: ListStats
+}
+
+/** Turns one of Jupiter's lists into coins. */
+export function readList(answer: unknown): ScannedCoin[] {
+  if (!Array.isArray(answer)) throw new Error('the list was unclear')
+  return (answer as ListedCoin[]).flatMap((coin) => {
+    const { id, usdPrice, stats1h, stats24h } = coin
+    if (!id || !usdPrice || !(usdPrice > 0)) return []
+    return [
+      {
+        id,
+        name: coin.name?.slice(0, 40).toLowerCase() ?? '',
+        quote: {
+          symbol: coin.symbol?.slice(0, 16).toLowerCase() || 'unnamed',
+          priceUsd: usdPrice,
+          liquidityUsd: coin.liquidity ?? null,
+          marketCapUsd: coin.mcap ?? coin.fdv ?? null,
+        },
+        change1h: stats1h?.priceChange ?? null,
+        change24h: stats24h?.priceChange ?? null,
+        volume24hUsd: (stats24h?.buyVolume ?? 0) + (stats24h?.sellVolume ?? 0),
+        buys1h: stats1h?.numBuys ?? 0,
+        sells1h: stats1h?.numSells ?? 0,
+        launchedAt: coin.firstPool?.createdAt ?? coin.createdAt ?? null,
+      },
+    ]
+  })
+}
+
 export async function scanCoins(id: ScanId): Promise<ScannedCoin[]> {
+  const { list } = SCANS.find((scan) => scan.id === id)!
+  try {
+    const coins = readList(await ask(`${LISTS_API}/${list}`))
+    if (coins.length > 0) return id === 'gainers' ? pickGainers(coins) : coins
+  } catch {
+    // Jupiter is busy, so ask the other service.
+  }
+  return scanPools(id)
+}
+
+async function scanPools(id: ScanId): Promise<ScannedCoin[]> {
   if (id === 'gainers') {
     const pages = await Promise.allSettled(
       GAINER_PAGES.map((page) =>
@@ -245,12 +329,23 @@ export async function fetchCandles(
   return readCandles(await ask(`pools/${pool}/ohlcv/${path}&token=base`))
 }
 
-/** The market with the most activity for a coin, or null without one. */
+interface Market {
+  pairAddress?: string
+  baseToken?: { address?: string }
+  liquidity?: { usd?: number }
+}
+
+export function deepestPool(markets: Market[], mint: string): string | null {
+  const own = markets
+    .filter((market) => market.pairAddress && market.baseToken?.address === mint)
+    .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))
+  return own[0]?.pairAddress ?? null
+}
+
+/** The market with the most money in it for a coin, or null without one. */
 export async function findPool(mint: string): Promise<string | null> {
-  const answer = await ask<{ data?: PoolAnswer[] }>(
-    `tokens/${mint}/pools?page=1`,
-  )
-  return answer.data?.[0]?.attributes.address ?? null
+  const markets = await ask<unknown>(`${POOLS_URL}/${mint}`)
+  return Array.isArray(markets) ? deepestPool(markets, mint) : null
 }
 
 /** Who bought lately, biggest spender first. */

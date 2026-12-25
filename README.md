@@ -177,7 +177,7 @@ buy and sell in several parts.
 Everything is saved in your browser under `koda_state_v6`. There is no koda
 server. The wallet addresses you copy are sent to the Solana
 connection. The coins involved, and anything you type into the market search, are
-looked up on DexScreener. The scanner, charts and buyers come from GeckoTerminal,
+looked up on DexScreener. The scanner lists come from Jupiter, and charts and buyers from GeckoTerminal,
 and real price checks go to Jupiter. The bot also sends its alerts to the Discord
 or Telegram you set up.
 
