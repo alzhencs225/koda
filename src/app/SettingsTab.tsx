@@ -51,82 +51,84 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
         <h1>settings</h1>
       </div>
 
-      <section>
-        <h2>your {mode} account</h2>
-        <p>
-          {mode === 'live'
-            ? 'live trades with the real sol in the wallet you link. each trade opens your wallet, and autopilot is off every time you open koda.'
-            : `practice is the real solana market with a pretend $1,000. each buy costs ${COPY_GAP * 100}% extra and each sale returns ${COPY_GAP * 100}% less, because a copy always lands late. network fees are not included.`}
-        </p>
-        <button type="button" onClick={() => setConfirming(true)}>
-          {mode === 'live' ? 'start live over' : 'start practice over with $1,000'}
-        </button>
-      </section>
+      <div className="settings">
+        <section>
+          <h2>your {mode} account</h2>
+          <p>
+            {mode === 'live'
+              ? 'live trades with the real sol in the wallet you link. each trade opens your wallet, and autopilot is off every time you open koda.'
+              : `practice is the real solana market with a pretend $1,000. each buy costs ${COPY_GAP * 100}% extra and each sale returns ${COPY_GAP * 100}% less, because a copy always lands late. network fees are not included.`}
+          </p>
+          <button type="button" onClick={() => setConfirming(true)}>
+            {mode === 'live' ? 'start live over' : 'start practice over with $1,000'}
+          </button>
+        </section>
 
-      <section>
-        <h2>solana connection</h2>
-        <p>
-          koda reads wallets through a free public connection. if it feels
-          slow, paste your own rpc address from a provider.
-        </p>
-        <form className="paste" onSubmit={handleSave}>
-          <label htmlFor={id}>your rpc address (optional)</label>
-          <div className="paste-row">
-            <input
-              id={id}
-              type="text"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              value={url}
-              aria-invalid={note?.bad ?? false}
-              onChange={(event) => {
-                setUrl(event.target.value)
-                setNote(null)
-              }}
-            />
-            <button type="submit" disabled={checking}>
-              {checking ? 'checking' : 'save'}
-            </button>
-          </div>
-          {note && (
-            <p className={note.bad ? 'error' : 'fine'} role="status">
-              {note.text}
-            </p>
-          )}
-        </form>
-      </section>
+        <section>
+          <h2>solana connection</h2>
+          <p>
+            koda reads wallets through a free public connection. if it feels
+            slow, paste your own rpc address from a provider.
+          </p>
+          <form className="paste" onSubmit={handleSave}>
+            <label htmlFor={id}>your rpc address (optional)</label>
+            <div className="paste-row">
+              <input
+                id={id}
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                value={url}
+                aria-invalid={note?.bad ?? false}
+                onChange={(event) => {
+                  setUrl(event.target.value)
+                  setNote(null)
+                }}
+              />
+              <button type="submit" disabled={checking}>
+                {checking ? 'checking' : 'save'}
+              </button>
+            </div>
+            {note && (
+              <p className={note.bad ? 'error' : 'fine'} role="status">
+                {note.text}
+              </p>
+            )}
+          </form>
+        </section>
 
-      <section>
-        <h2>your wallet</h2>
-        <p>
-          only for live mode. koda never asks for your wallet's
-          seed phrase or private key. each trade opens your wallet, and nothing
-          moves until you approve it there.
-        </p>
-        <WalletConnectBar />
-      </section>
+        <section>
+          <h2>your wallet</h2>
+          <p>
+            only for live mode. koda never asks for your wallet's
+            seed phrase or private key. each trade opens your wallet, and nothing
+            moves until you approve it there.
+          </p>
+          <WalletConnectBar />
+        </section>
 
-      <section>
-        <h2>your koda account</h2>
-        <LockSettings />
-      </section>
+        <section>
+          <h2>your koda account</h2>
+          <LockSettings />
+        </section>
 
-      <section>
-        <h2>alerts</h2>
-        <AlertSettings />
-      </section>
+        <section>
+          <h2>alerts</h2>
+          <AlertSettings />
+        </section>
 
-      <section>
-        <h2>your data</h2>
-        <p>
-          everything is saved in this browser, encrypted. the wallets you
-          copy are looked up through the solana connection above. coin prices
-          and searches go to dexscreener, charts and buyers come from
-          geckoterminal, and jupiter has the coin lists and prepares real trades.
-        </p>
-        <Backup />
-      </section>
+        <section>
+          <h2>your data</h2>
+          <p>
+            everything is saved in this browser, encrypted. the wallets you
+            copy are looked up through the solana connection above. coin prices
+            and searches go to dexscreener, charts and buyers come from
+            geckoterminal, and jupiter has the coin lists and prepares real trades.
+          </p>
+          <Backup />
+        </section>
+      </div>
 
       {confirming && (
         <ConfirmDialog

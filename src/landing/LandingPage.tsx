@@ -264,7 +264,7 @@ function LandingPage() {
                   ))}
                 </ul>
                 <a
-                  className={mode === 'live' ? 'button primary' : 'button'}
+                  className={mode === 'practice' ? 'button primary' : 'button'}
                   href="#/app"
                   onClick={openIn(mode)}
                 >

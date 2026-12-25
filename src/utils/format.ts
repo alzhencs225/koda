@@ -48,7 +48,7 @@ export function formatPrice(value: number): string {
   return value >= 1 || value === 0 ? usd.format(value) : smallUsd.format(value)
 }
 
-/** How long something lasted: "under a minute", "12 min", "3 h", "2 days". */
+/** How long something lasted: "under a minute", "12 min", "3 h", "2 days", "5 months". */
 export function formatSpan(fromIso: string, toIso: string): string {
   const minutes = Math.floor(
     (new Date(toIso).getTime() - new Date(fromIso).getTime()) / 60_000,
@@ -58,7 +58,9 @@ export function formatSpan(fromIso: string, toIso: string): string {
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours} h`
   const days = Math.floor(hours / 24)
-  return days === 1 ? '1 day' : `${days} days`
+  if (days < 61) return days === 1 ? '1 day' : `${days} days`
+  if (days < 730) return `${Math.floor(days / 30.44)} months`
+  return `${Math.floor(days / 365.25)} years`
 }
 
 /** 33.3 -> "+$33.30", -20 -> "-$20.00", 0 -> "$0.00" */

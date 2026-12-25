@@ -1325,3 +1325,45 @@ section > .error,
     grid-column: 1 / -1;
   }
 }
+
+/* ------------------------------------------------------------- Settings */
+
+.settings section {
+  padding-block: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.settings section > * + *:not(h2) {
+  margin-top: 14px;
+}
+
+.show-more {
+  margin-block: 16px 14px;
+}
+
+@media (min-width: 900px) {
+  .settings section {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 640px);
+    column-gap: 40px;
+    justify-items: start;
+  }
+
+  .settings section > * {
+    grid-column: 2;
+  }
+
+  .settings section > h2 {
+    grid-row: 1 / span 9;
+    grid-column: 1;
+  }
+
+  .settings section > h2 + * {
+    margin-top: 0;
+  }
+
+  .settings form,
+  .settings .wallet-bar {
+    width: 100%;
+  }
+}

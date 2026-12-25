@@ -14,6 +14,7 @@ import BuyDialog from './BuyDialog'
 
 const REFRESH_MS = 60_000
 const RETRY_MS = 15_000
+const SHORT_LIST = 15
 
 interface Found {
   scan: ScanId
@@ -27,6 +28,7 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
   const [found, setFound] = useState<Found | null>(null)
   const [failed, setFailed] = useState(false)
   const [onlyPassing, setOnlyPassing] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const [picked, setPicked] = useState<ScannedCoin | null>(null)
 
   useEffect(() => {
@@ -117,7 +119,7 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
               </tr>
             </thead>
             <tbody>
-              {coins.map((coin) => (
+              {(showAll ? coins : coins.slice(0, SHORT_LIST)).map((coin) => (
                 <tr key={coin.id}>
                   <th scope="row">
                     <button
@@ -161,6 +163,15 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
             </tbody>
           </table>
         </div>
+      )}
+      {coins.length > SHORT_LIST && (
+        <button
+          type="button"
+          className="small-button show-more"
+          onClick={() => setShowAll(!showAll)}
+        >
+          {showAll ? 'show fewer' : `show all ${coins.length}`}
+        </button>
       )}
       <p className="fine">
         coins and prices from jupiter, refreshed every minute. a place on this
