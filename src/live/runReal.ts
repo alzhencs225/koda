@@ -2,8 +2,10 @@ import { checkRealBuy, NOT_ASKED, realHoldings } from '../engine/realPlan'
 import type { RealTrade } from '../engine/realPlan'
 import { changeTrade, refreshBook, updateBook } from '../state/realBook'
 import { getState } from '../state/store'
+import { tokenAccountOf } from './addresses'
 import { buildSwap, LAMPORTS, quoteBuy, quoteSell, readFill } from './realTrade'
 import {
+  fetchHeld,
   fetchLamports,
   fetchMint,
   fetchStatus,
@@ -173,11 +175,17 @@ export function sellReal(buy: RealTrade) {
     await run(
       { side: 'sell', mint, symbol, usd: 0, buyId: held.id },
       async (wallet) => {
-        const [facts, quote] = await Promise.all([
-          fetchMint(getState().rpcUrl, mint),
-          quoteSell(mint, coins),
-        ])
+        const { rpcUrl } = getState()
+        const facts = await fetchMint(rpcUrl, mint)
         if (!facts) throw new Error('this coin could not be checked')
+        // You may have sold a part of it somewhere else.
+        const account = await tokenAccountOf(wallet, mint, facts.tokenProgram)
+        const inWallet = await fetchHeld(rpcUrl, account)
+        if (inWallet === 0n) {
+          throw new Error('this coin is no longer in your wallet')
+        }
+        const amount = inWallet < BigInt(coins) ? String(inWallet) : coins
+        const quote = await quoteSell(mint, amount)
         return buildSwap(quote, wallet, 'sell', mint, facts)
       },
     )

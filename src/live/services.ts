@@ -90,6 +90,26 @@ export async function fetchLamports(
   return answer.value
 }
 
+/** How much of a coin is in one coin account, in its smallest unit. */
+export async function fetchHeld(
+  rpcUrl: string,
+  account: string,
+): Promise<bigint> {
+  const { value } = await rpc<{
+    value: {
+      data?: { parsed?: { info?: { tokenAmount?: { amount?: string } } } }
+    } | null
+  }>(rpcUrl, 'getAccountInfo', [
+    account,
+    { encoding: 'jsonParsed', commitment: 'confirmed' },
+  ])
+  // An empty coin account is often closed, to get its deposit back.
+  if (value === null) return 0n
+  const amount = value.data?.parsed?.info?.tokenAmount?.amount
+  if (!amount || !/^\d+$/.test(amount)) throw new Error('the balance was unclear')
+  return BigInt(amount)
+}
+
 /** Null while Solana does not know the transaction. */
 export async function fetchStatus(
   rpcUrl: string,
