@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Sparkline from '../components/Sparkline'
 import { openPositions } from '../engine/account'
-import { searchCoins } from '../live/services'
+import { fetchQuotes, searchCoins } from '../live/services'
 import type { CoinQuote } from '../live/services'
 import type { Account, Mode } from '../types/koda'
 import {
@@ -19,6 +19,8 @@ import LiveScan from './LiveScan'
 interface MarketTabProps {
   mode: Mode
   account: Account
+  /** The address of a coin that a link asked for. */
+  linked?: string
 }
 
 interface Row extends PickedCoin {
@@ -40,12 +42,33 @@ function toRow(account: Account, id: string, quote: CoinQuote): Row {
 }
 
 /** Find a coin and buy it yourself, without waiting for a trader. */
-function MarketTab({ mode, account }: MarketTabProps) {
+function MarketTab({ mode, account, linked }: MarketTabProps) {
   const [text, setText] = useState('')
   const [found, setFound] = useState<Record<string, CoinQuote> | null>(null)
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<PickedCoin | null>(null)
+
+  useEffect(() => {
+    if (!linked) return
+    let gone = false
+    fetchQuotes([linked])
+      .then(({ [linked]: quote }) => {
+        if (gone) return
+        if (quote) setPicked({ id: linked, quote, linked: true })
+        else setError('the coin in that link has no price right now.')
+      })
+      .catch(() => !gone && setError('could not open the coin in that link.'))
+    return () => {
+      gone = true
+    }
+  }, [linked])
+
+  function closeBuy() {
+    setPicked(null)
+    // Without this, a reload would open the same coin again.
+    if (linked) location.hash = '#/app/market'
+  }
 
   const held = new Set(openPositions(account).map((item) => item.coinId))
 
@@ -171,7 +194,7 @@ function MarketTab({ mode, account }: MarketTabProps) {
           mode={mode}
           account={account}
           coin={picked}
-          onClose={() => setPicked(null)}
+          onClose={closeBuy}
         />
       )}
     </>

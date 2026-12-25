@@ -1,0 +1,35 @@
+import { expect, it } from 'vitest'
+import type { Report } from '../engine/report'
+import { rankBoard, readBoard, withEntry } from './board'
+
+const AT = '2026-12-25T12:00:00.000Z'
+const report = (copyPct: number, verdict: Report['verdict']) =>
+  ({
+    rounds: [{ copyPct }, { copyPct }],
+    finished: 2,
+    won: 1,
+    verdict,
+  }) as unknown as Report
+
+it('puts judged wallets first, then the best result per coin', () => {
+  let board = withEntry([], 'small', report(900, 'too little to judge'), AT)
+  board = withEntry(board, 'bad', report(-20, 'be careful'), AT)
+  board = withEntry(board, 'good', report(30, 'worth a look'), AT)
+  expect(board.map((item) => item.wallet)).toEqual(['good', 'bad', 'small'])
+})
+
+it('keeps one place per wallet, with the newest result', () => {
+  const first = withEntry([], 'a', report(30, 'worth a look'), AT)
+  const second = withEntry(first, 'a', report(-5, 'be careful'), AT)
+  expect(second).toMatchObject([{ wallet: 'a', perCoinPct: -5 }])
+  const empty = { ...report(1, 'worth a look'), rounds: [] }
+  expect(withEntry(second, 'a', empty, AT)).toEqual([])
+})
+
+it('ignores damaged saved data', () => {
+  expect(readBoard('nope')).toEqual([])
+  expect(readBoard('{"a":1}')).toEqual([])
+  expect(readBoard('[{"wallet":1}]')).toEqual([])
+  const good = withEntry([], 'a', report(30, 'worth a look'), AT)
+  expect(readBoard(JSON.stringify(good))).toEqual(rankBoard(good))
+})

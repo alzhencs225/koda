@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { openPositions, recordValue, withPrice } from '../engine/account'
+import { ordersOf } from '../engine/orders'
 import { fetchQuotes } from '../live/services'
 import { getState, updateAccount } from '../state/store'
 import type { Mode } from '../types/koda'
@@ -13,7 +14,10 @@ export function usePrices(mode: Mode, wanted: boolean) {
     let gone = false
     async function look() {
       if (document.hidden) return
-      const mints = openPositions(getState()[mode]).map((item) => item.coinId)
+      const account = getState()[mode]
+      const mints = [...openPositions(account), ...ordersOf(account)].map(
+        (item) => item.coinId,
+      )
       const quotes = await fetchQuotes([...new Set(mints)])
       if (gone) return
       updateAccount(mode, (account) => {

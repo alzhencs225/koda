@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { buyCoin, createAccount, sellPosition } from '../engine/account'
+import { linkMaker } from './links'
 import { describeActivity, newActivity, sendAlert, toMessages } from './alerts'
 
 const NOW = '2026-12-24T12:00:00.000Z'
@@ -18,9 +19,12 @@ it('tells only what is new, oldest first', () => {
   const none = { takeProfitPct: 0, stopLossPct: 0 }
   const bought = buyCoin(before, 'a', 'mint', 50, none, NOW)
   const after = sellPosition(bought, 'a', NOW, 'you sold')
-  const lines = newActivity(before, after).map(describeActivity)
+  const lines = newActivity(before, after).map((item) =>
+    describeActivity(item, linkMaker({}), 'mint'),
+  )
   expect(lines).toHaveLength(2)
   expect(lines[0]).toContain('paper buy: bonk for $50.00')
+  expect(lines[0]).toContain('/koda/#/app/market/mint')
   expect(lines[1]).toContain('paper sell: bonk, -$')
   expect(newActivity(after, after)).toEqual([])
 })

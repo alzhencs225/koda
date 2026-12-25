@@ -7,6 +7,7 @@ import {
   STARTING_CASH_USD,
   totalValue,
 } from '../engine/account'
+import { ordersOf } from '../engine/orders'
 import { updateAccount } from '../state/store'
 import { fetchQuotes } from '../live/services'
 import type { Account, ActivityItem, Mode, Position } from '../types/koda'
@@ -22,6 +23,7 @@ import BuyDialog from './BuyDialog'
 import type { PickedCoin } from './BuyDialog'
 import { describeStatus } from './describeStatus'
 import Insights from './Insights'
+import Orders from './Orders'
 import { NO_PRICE, sellNow } from './sellNow'
 import Trades from './Trades'
 import type { LiveStatus } from './useAutopilot'
@@ -93,7 +95,8 @@ function AutopilotTab({
               since you started
             </p>
           </div>
-          {follows.length === 0 && open.length === 0 && !autopilot ? (
+          {follows.length + open.length + ordersOf(account).length === 0 &&
+          !autopilot ? (
             <a className="button primary large" href="#/app/traders">
               pick a trader
             </a>
@@ -147,6 +150,8 @@ function AutopilotTab({
           {sellError}
         </p>
       )}
+
+      <Orders account={account} />
 
       <div className="split">
         <Trades

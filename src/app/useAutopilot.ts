@@ -11,7 +11,7 @@ const ROUND_MS = 10_000
 /** Prices alone are cheap to ask for, so targets are checked more often. */
 const PRICES_MS = 4_000
 /** While Solana tells us about new trades, asking for them can wait. */
-const CALM_ROUND_MS = 25_000
+const CALM_ROUND_MS = 15_000
 /** A very busy wallet cannot make koda ask faster than this. */
 const MIN_GAP_MS = 2_000
 /** Wait longer after a failure, so a struggling service can recover. */

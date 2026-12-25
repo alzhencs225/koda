@@ -13,6 +13,10 @@ const SETTINGS = '.env.local'
 const BACKUP = 'koda-backup.json'
 const SAVED = 'koda-bot.json'
 const ROUND_MS = 15_000
+/** Prices alone are cheap to ask for, so targets are checked more often. */
+const PRICES_MS = 5_000
+/** A very busy wallet cannot make the bot ask faster than this. */
+const MIN_GAP_MS = 2_000
 const RETRY_MS = 60_000
 const SCAN_MS = 120_000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -63,6 +67,16 @@ const vite = await createServer({
 const koda = await vite.ssrLoadModule('/src/bot/run.ts')
 await vite.close()
 
+let link
+try {
+  link = koda.linkMaker({
+    site: env.KODA_SITE || undefined,
+    wallet: env.KODA_WALLET || undefined,
+  })
+} catch (error) {
+  stop(`${SETTINGS}: ${error.message}`)
+}
+
 async function tell(lines) {
   for (const text of koda.toMessages(lines)) {
     log(text)
@@ -71,7 +85,7 @@ async function tell(lines) {
 }
 
 if (process.argv.includes('--test')) {
-  const problems = await koda.sendAlert(channels, 'koda says hi. your alerts work.')
+  const problems = await koda.sendAlert(channels, 'koda says hi. your alerts work. ' + link('market'))
   if (problems.length > 0) stop(problems.join('\n'))
   console.log('sent. check your phone.')
   process.exit(0)
@@ -99,8 +113,8 @@ if (source === BACKUP && existsSync(SAVED)) renameSync(SAVED, 'koda-bot.old.json
 
 const wallets = state.practice.follows.filter((follow) => follow.active)
 const scans = env.KODA_SCAN === 'on'
-if (wallets.length === 0 && !scans) {
-  stop('that backup copies nobody in practice mode. add a wallet on the website first.')
+if (wallets.length === 0 && !scans && !koda.needsPrices(state)) {
+  stop('that backup has nothing to do in practice mode. copy a wallet on the website first.')
 }
 
 async function save() {
@@ -111,11 +125,14 @@ async function save() {
 }
 
 let running = true
-const wake = new AbortController()
+/** Solana said that a wallet did something. */
+let nudged = false
+let failures = 0
+let wakeUp = () => {}
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     running = false
-    wake.abort()
+    wakeUp()
   })
 }
 
@@ -130,23 +147,59 @@ await tell([
 ])
 await save()
 
+const listener = koda.listenFor(
+  state.rpcUrl,
+  wallets.map((follow) => follow.id),
+  () => {
+    nudged = true
+    // After a failure the bot waits it out, so a busy wallet cannot hurry it.
+    if (failures === 0) wakeUp()
+  },
+)
+
+/** Waits, but not longer than until the next thing happens. */
+async function rest(ms) {
+  const waiting = new AbortController()
+  wakeUp = () => waiting.abort()
+  if (running) await sleep(ms, undefined, { signal: waiting.signal }).catch(() => {})
+  wakeUp = () => {}
+}
+
 const seen = new Set()
-let failures = 0
+let wasReady = false
+let fullAt = 0
 let nextScan = 0
 let nextSummary = Date.now() + DAY_MS
 
 while (running) {
-  let wait = ROUND_MS
+  if (listener.ready() !== wasReady) {
+    wasReady = !wasReady
+    log(wasReady ? 'listening. new trades arrive within seconds.' : 'lost the live line. checking every 15 seconds.')
+  }
+  let wait = koda.needsPrices(state) ? PRICES_MS : ROUND_MS
   try {
-    const result = await koda.botStep(state, env.KODA_TELL_SKIPS === 'on')
+    const full = nudged || Date.now() - fullAt >= ROUND_MS
+    if (full) {
+      nudged = false
+      fullAt = Date.now()
+    }
+    const result = await koda.botStep(state, {
+      tellSkips: env.KODA_TELL_SKIPS === 'on',
+      link,
+      quick: !full,
+    })
+    // The news can arrive before the transaction can be read.
+    if (result.unread) nudged = true
     state = result.state
-    await save()
+    if (full || result.lines.length > 0) await save()
     await tell(result.lines)
     if (failures >= FAILURES_BEFORE_ALERT) await tell(['koda is connected again.'])
     failures = 0
   } catch (error) {
     failures += 1
     wait = RETRY_MS
+    fullAt = 0
+    nudged = false
     log(`! ${error.message}`)
     if (failures === FAILURES_BEFORE_ALERT) {
       await tell(['koda cannot read solana right now. it keeps trying.'])
@@ -155,7 +208,7 @@ while (running) {
   if (scans && Date.now() >= nextScan) {
     nextScan = Date.now() + SCAN_MS
     try {
-      await tell(await koda.scanStep(state.practice, seen))
+      await tell(await koda.scanStep(state.practice, seen, link))
     } catch (error) {
       log(`! scan: ${error.message}`)
     }
@@ -164,7 +217,10 @@ while (running) {
     nextSummary += DAY_MS
     await tell([`still running. paper account: ${valueNow()}.`])
   }
-  if (running) await sleep(wait, undefined, { signal: wake.signal }).catch(() => {})
+  // Rings during a round count too, but never faster than the shortest gap.
+  if (nudged && failures === 0) await sleep(Math.max(0, fullAt + MIN_GAP_MS - Date.now()))
+  else await rest(wait)
 }
+listener.stop()
 await tell(['koda stopped.'])
 process.exit(0)

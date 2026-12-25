@@ -12,6 +12,7 @@ import { updateAccount } from '../state/store'
 import type { Account, Follow, Mode } from '../types/koda'
 import { formatSignedUsd, toneOf } from '../utils/format'
 import CopyDialog from './CopyDialog'
+import Leaderboard from './Leaderboard'
 import TraderDialog from './TraderDialog'
 import { describeSize } from './describeSize'
 import { describeTargets } from './describeTargets'
@@ -140,6 +141,12 @@ function TradersTab({ mode, account }: TradersTabProps) {
         startsAutopilot={account.follows.length === 0}
       />
 
+      <Leaderboard
+        mode={mode}
+        follows={account.follows}
+        onCopy={setEditing}
+      />
+
       {viewing && (
         <TraderDialog
           mode={mode}
@@ -152,6 +159,7 @@ function TradersTab({ mode, account }: TradersTabProps) {
         <CopyDialog
           mode={mode}
           follow={editing}
+          isNew={account.follows.every((item) => item.id !== editing.id)}
           onClose={() => setEditing(null)}
           onSave={(follow) => updateAccount(mode, (current) => saveFollow(current, follow))}
         />

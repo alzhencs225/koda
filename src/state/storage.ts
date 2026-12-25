@@ -9,8 +9,10 @@ import type {
   BuyFacts,
   Coin,
   Follow,
+  Order,
   Position,
   Reason,
+  Targets,
   TradeRules,
   ValuePoint,
 } from '../types/koda'
@@ -212,6 +214,22 @@ const isPosition = shape<Position>({
   halfSold: optional(isFlag),
 })
 
+const isOrder = shape<Order>({
+  id: isText,
+  coinId: isText,
+  symbol: isText,
+  sizeUsd: isSize,
+  priceUsd: isSize,
+  placedAt: isText,
+  targets: shape<Targets>({
+    takeProfitPct: isAmount,
+    stopLossPct: isAmount,
+    trailPct: optional(isAmount),
+    sellHalf: optional(isFlag),
+    maxMinutes: optional(isAmount),
+  }),
+})
+
 const isCoin = shape<Coin>({
   symbol: isText,
   priceUsd: isAmount,
@@ -227,6 +245,7 @@ const isAccount = shape<Account>({
   rules: isRules,
   neverBuy: listOf(isText),
   positions: listOf(isPosition),
+  orders: optional(listOf(isOrder)),
   activity: listOf(isActivityItem),
   history: listOf(shape<ValuePoint>({ at: isText, valueUsd: isAmount })),
   coins: recordOf(isCoin),

@@ -8,6 +8,7 @@ import {
 import { addressOf, canTrade, useConnection } from '../live/wallet'
 import { useBook } from '../state/realBook'
 import { resetAccount, update, useKoda } from '../state/store'
+import { ordersOf } from '../engine/orders'
 import type { Mode } from '../types/koda'
 import { formatSignedUsd } from '../utils/format'
 import type { Tab } from '../utils/useRoute'
@@ -29,7 +30,7 @@ import Welcome from './Welcome'
 const TABS: Tab[] = ['autopilot', 'market', 'traders', 'rules', 'settings']
 const MODES: Mode[] = ['practice', 'live']
 
-function AppShell({ tab }: { tab: Tab }) {
+function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
   const { state, damaged, saveFailed } = useKoda()
   const { mode } = state
   const real = useRealAutopilot()
@@ -49,7 +50,9 @@ function AppShell({ tab }: { tab: Tab }) {
   const wallet = useBalance(addressOf(connection), linked && live)
   usePrices(
     mode,
-    !account.autopilot && openPositions(account).length > 0 && (!live || linked),
+    !account.autopilot &&
+      openPositions(account).length + ordersOf(account).length > 0 &&
+      (!live || linked),
   )
 
   useTradeAlerts(mode, account.activity[0])
@@ -69,7 +72,10 @@ function AppShell({ tab }: { tab: Tab }) {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [tab])
 
-  const isNew = account.follows.length === 0 && account.activity.length === 0
+  const isNew =
+    account.follows.length === 0 &&
+    account.activity.length === 0 &&
+    ordersOf(account).length === 0
 
   return (
     <div className="app">
@@ -144,7 +150,9 @@ function AppShell({ tab }: { tab: Tab }) {
                   status={practiceStatus}
                 />
               ))}
-            {tab === 'market' && <MarketTab mode={mode} account={account} />}
+            {tab === 'market' && (
+              <MarketTab key={coin} mode={mode} account={account} linked={coin} />
+            )}
             {tab === 'traders' && <TradersTab mode={mode} account={account} />}
             {tab === 'rules' && <RulesTab mode={mode} account={account} />}
           </>

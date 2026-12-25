@@ -1,9 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
+import { isSolanaAddress } from './validation'
 
 export type Tab = 'autopilot' | 'market' | 'traders' | 'rules' | 'settings'
 
-export type Route = { page: 'landing' } | { page: 'app'; tab: Tab }
+export type Route = { page: 'landing' } | {
+  page: 'app'
+  tab: Tab
+  /** A coin to open, from a link such as #/app/market/<address>. */
+  coin?: string
+}
 
 const TABS: readonly Tab[] = [
   'autopilot',
@@ -17,10 +23,13 @@ const TABS: readonly Tab[] = [
  * Pages live after the # in the address, such as #/app/rules. Any static host
  * can serve that without extra setup.
  */
-function parseRoute(hash: string): Route {
-  const [root, name] = hash.replace(/^#\/?/, '').split('/')
+export function parseRoute(hash: string): Route {
+  const [root, name, coin] = hash.replace(/^#\/?/, '').split('/')
   if (root !== 'app') return { page: 'landing' }
-  return { page: 'app', tab: TABS.find((tab) => tab === name) ?? 'autopilot' }
+  const tab = TABS.find((item) => item === name) ?? 'autopilot'
+  // Anyone can write a link, so only a plain address gets through.
+  const known = tab === 'market' && coin && isSolanaAddress(coin)
+  return { page: 'app', tab, ...(known && { coin }) }
 }
 
 const keyOf = (route: Route) =>

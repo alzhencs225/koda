@@ -1,3 +1,4 @@
+import { YOU } from '../engine/account'
 import type { Account, ActivityItem } from '../types/koda'
 import {
   formatCompactUsd,
@@ -7,6 +8,7 @@ import {
   formatUsd,
 } from '../utils/format'
 import type { ScannedCoin } from '../live/scan'
+import type { MakeLink } from './links'
 
 // Turns what happened into messages, and sends them to Discord or Telegram.
 
@@ -27,19 +29,23 @@ export function newActivity(before: Account, after: Account): ActivityItem[] {
 }
 
 /** One line per event. "paper" keeps it clear that no real money moved. */
-export function describeActivity(item: ActivityItem): string {
+export function describeActivity(
+  item: ActivityItem,
+  link?: MakeLink,
+  coinId?: string,
+): string {
   const why = item.reasons.map((reason) => reason.text).join('. ')
   if (item.outcome === 'copied') {
-    return `🟢 paper buy: ${item.symbol} for ${formatUsd(item.amountUsd)}, copying ${item.traderName}`
+    return `🟢 paper buy: ${item.symbol} for ${formatUsd(item.amountUsd)}, ${item.traderName === YOU ? why : `copying ${item.traderName}`}${link && coinId ? `\n   buy it too: ${link(`market/${coinId}`)}` : ''}`
   }
   if (item.outcome === 'sold') {
     const result = item.resultUsd ?? 0
-    return `${result < 0 ? '🔴' : '💰'} paper sell: ${item.symbol}, ${formatSignedUsd(result)}. ${why}`
+    return `${result < 0 ? '🔴' : '💰'} paper sell: ${item.symbol}, ${formatSignedUsd(result)}. ${why}${link ? `\n   sell yours: ${link('autopilot')}` : ''}`
   }
   return `⏭️ skipped ${item.symbol} from ${item.traderName}. ${why}`
 }
 
-export function describeCoin(coin: ScannedCoin): string {
+export function describeCoin(coin: ScannedCoin, link: MakeLink): string {
   const { symbol, priceUsd, liquidityUsd } = coin.quote
   return [
     `🔎 ${symbol} is moving: ${formatPrice(priceUsd)}`,
@@ -47,7 +53,7 @@ export function describeCoin(coin: ScannedCoin): string {
       ? null
       : `${formatSignedPercent(coin.change1h)} in an hour`,
     liquidityUsd === null ? null : `${formatCompactUsd(liquidityUsd)} liquidity`,
-    `https://dexscreener.com/solana/${coin.id}`,
+    link(`market/${coin.id}`),
   ]
     .filter(Boolean)
     .join(', ')

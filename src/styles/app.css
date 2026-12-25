@@ -910,6 +910,10 @@
   margin: 8px 0;
 }
 
+.paste-row button {
+  flex: none;
+}
+
 .paste input,
 .field input {
   width: 100%;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { listenTo } from './listen'
+import { listenTo, listenToAll } from './listen'
 
 class FakeSocket {
   static all: FakeSocket[] = []
@@ -24,9 +24,9 @@ class FakeSocket {
   }
 }
 
-const move = (err: unknown) => ({
+const move = (err: unknown, signature?: string) => ({
   method: 'logsNotification',
-  params: { result: { value: { err } } },
+  params: { result: { value: { err, signature } } },
 })
 
 beforeEach(() => {
@@ -79,4 +79,35 @@ it('stays quiet when a connection refuses to listen', () => {
   FakeSocket.all[0].say({ id: 1, error: { message: 'no' } })
   expect(listener.ready()).toBe(false)
   listener.stop()
+})
+
+it('connects again when a wallet was forgotten', () => {
+  const listener = listenTo('', ['a', 'b'], () => {})
+  FakeSocket.all[0].onopen?.()
+  FakeSocket.all[0].say({ id: 1, result: 5 })
+  vi.advanceTimersByTime(16_000)
+  expect(FakeSocket.all).toHaveLength(2)
+  FakeSocket.all[1].onopen?.()
+  FakeSocket.all[1].say({ id: 1, result: 5 })
+  FakeSocket.all[1].say({ id: 2, result: 6 })
+  vi.advanceTimersByTime(60_000)
+  expect(listener.ready()).toBe(true)
+  expect(FakeSocket.all).toHaveLength(2)
+  listener.stop()
+})
+
+it('rings once when two services tell the same trade', () => {
+  const onMove = vi.fn()
+  const listener = listenToAll(['https://one', 'https://two'], ['a'], onMove)
+  const [one, two] = FakeSocket.all
+  one.onopen?.()
+  one.say({ id: 1, result: 5 })
+  expect(listener.ready()).toBe(true)
+  two.say(move(null, 'x'))
+  one.say(move(null, 'x'))
+  expect(onMove).toHaveBeenCalledOnce()
+  one.say(move(null, 'y'))
+  expect(onMove).toHaveBeenCalledTimes(2)
+  listener.stop()
+  expect([one.closed, two.closed]).toEqual([true, true])
 })

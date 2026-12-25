@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { REPORT_SIZE_USD, studyWallet } from '../live/peekWallet'
 import type { WalletReport as Study } from '../live/peekWallet'
+import { addToBoard } from '../state/board'
 import { getState } from '../state/store'
 import {
   formatSignedPercent,
@@ -113,7 +114,11 @@ function WalletReport({ address }: { address: string }) {
       lookBack: LOOK_BACK,
       onProgress: (next) => !gone && setShare(next),
     })
-      .then((found) => !gone && setReport(found))
+      .then((found) => {
+        if (gone) return
+        setReport(found)
+        addToBoard(address, found)
+      })
       .catch(() => !gone && setFailed(true))
     return () => {
       gone = true

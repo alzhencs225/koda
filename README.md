@@ -37,6 +37,9 @@ The five characters on the website trade in a made-up market. They are only a de
   what copying them would have made
 - A report on any wallet: coins won, profit, how long they hold, and warnings
   about lucky wins, losers they still hold and trades too fast to copy
+- Your own leaderboard: every wallet you got a report on, best result per coin
+  first. It stays in your browser.
+- Practice limit orders: buy by itself once the price fell as far as you chose
 - Three ways to size a copy: a fixed amount, a share of your money, or a share
   of their buy with a cap
 - Rules for liquidity, total value, their buy size and coins you already hold
@@ -60,7 +63,8 @@ The five characters on the website trade in a made-up market. They are only a de
 - Real trades through Jupiter with a limit per trade and per day, each one
   approved in your wallet
 - Alerts on Discord or Telegram while the website is closed, with the
-  [koda bot](docs/bot.md)
+  [koda bot](docs/bot.md). It hears trades within seconds, and each buy alert has a
+  link that opens koda on that coin. The link never buys by itself.
 - A page for each trade: its price chart, its own targets, and selling a part
 - A look at what a wallet did last before you copy it, and a track record for
   everyone you copy
@@ -73,7 +77,7 @@ The five characters on the website trade in a made-up market. They are only a de
 ## How copying works
 
 Solana tells koda when a wallet you copy does something, usually within seconds.
-If that connection is down, koda asks for new transactions about every 10 seconds
+If that connection is down or slow, koda asks for new transactions about every 10 seconds
 instead. It compares the wallet's balances before and after to see
 what was bought or sold, so it does not depend on one exchange. Then it checks
 your rules against current prices from DexScreener.
@@ -107,7 +111,9 @@ December 24, 2026. It may have changed.
 | Real trades | You approve each one, with the page open | Made for you, also while you sleep |
 | Practice | The real market with a pretend $1,000 | None on the pages I read |
 | A coin cannot be checked | Skips it | Goes ahead with the buy |
-| Finding people | By wallet address, with a report of their past | By username or address, with leaderboards |
+| Finding people | By wallet address, with a report of their past and your own leaderboard | By username or address, with leaderboards |
+| While the page is closed | A free bot on your computer tells you within seconds, with a link to buy | Its Telegram bot trades for you |
+| Limit orders | In practice | With real money |
 | Chains | Solana | Solana, BSC, Robinhood Chain and Arc |
 
 ## Run it locally

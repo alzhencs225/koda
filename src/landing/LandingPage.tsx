@@ -127,8 +127,18 @@ const COMPARISON = [
   },
   {
     what: 'finding people',
-    koda: 'by wallet address, with a report of their past',
+    koda: 'by wallet address, with a report of their past and your own leaderboard',
     mofo: 'by username or address, with leaderboards',
+  },
+  {
+    what: 'while the page is closed',
+    koda: 'a free bot on your computer tells you within seconds, with a link to buy',
+    mofo: 'its telegram bot trades for you',
+  },
+  {
+    what: 'limit orders',
+    koda: 'in practice',
+    mofo: 'with real money',
   },
   {
     what: 'chains',
@@ -262,7 +272,7 @@ function LandingPage() {
           <h2 className="rise">koda or mofo.gg?</h2>
           <p className="lead rise">
             both copy traders. koda is the careful one: free, open source, and
-            it never holds your keys. mofo does more while you are away.
+            it never holds your keys. mofo buys for you while you are away. koda tells you, and you decide.
           </p>
           <div className="compare-table rise" tabIndex={0} role="region" aria-label="koda and mofo.gg compared">
             <table>

@@ -10,6 +10,7 @@ import {
   openPositions,
   withPrice,
 } from '../engine/account'
+import { MAX_ORDERS, ordersOf, placeOrder } from '../engine/orders'
 import { checkRealBuy } from '../engine/realPlan'
 import { checkCoinRules } from '../engine/rules'
 import { buyOwn } from '../live/liveWallet'
@@ -29,6 +30,8 @@ export interface PickedCoin {
   quote: CoinQuote
   /** The market to draw the chart from, when it is known. */
   pool?: string
+  /** Opened by a link, and not picked here. */
+  linked?: boolean
 }
 
 interface BuyDialogProps {
@@ -51,6 +54,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
     takeProfitPct: 0,
     stopLossPct: 50,
   })
+  const [drop, setDrop] = useState<string | null>(null)
   const [buying, setBuying] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -67,6 +71,15 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
       : limit
         ? `${limit}.`
         : checkOwnBuy(account, amount)
+  const dropPct = drop === null ? null : parseAmount(drop)
+  const dropProblem =
+    drop === null
+      ? null
+      : dropPct === null || dropPct <= 0 || dropPct >= 100
+        ? 'type a fall from 1 to 99 percent.'
+        : ordersOf(account).length >= MAX_ORDERS
+          ? `you already have ${MAX_ORDERS} orders waiting.`
+          : null
   const held = openPositions(account).filter((item) => item.coinId === coin.id)
 
   // Only the rules about the coin itself. There is no trader in this buy.
@@ -77,7 +90,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
 
   async function handleBuy(event: FormEvent) {
     event.preventDefault()
-    if (problem || amount === null || !targets) return
+    if (problem || dropProblem || amount === null || !targets) return
     setBuying(true)
     setError(null)
     if (mode === 'live') {
@@ -96,9 +109,15 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
       const now = new Date().toISOString()
       updateAccount('practice', (current) => {
         const next = withPrice(current.coins[coin.id], fresh)
+        const priced = { ...current, coins: { ...current.coins, [coin.id]: next } }
+        const id = `own-${crypto.randomUUID()}`
+        if (dropPct !== null) {
+          const order = { id, coinId: coin.id, sizeUsd: amount, dropPct }
+          return placeOrder(priced, order, targets, now)
+        }
         return buyCoin(
-          { ...current, coins: { ...current.coins, [coin.id]: next } },
-          `own-${crypto.randomUUID()}`,
+          priced,
+          id,
           coin.id,
           amount,
           targets,
@@ -141,6 +160,15 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
           pool={coin.pool}
         />
 
+        {coin.linked && (
+          <div className="heads-up">
+            <strong>a link opened this coin</strong>
+            <p>
+              nothing is bought yet. anyone can make a link, so check that this
+              is the coin you expect: <span className="mono">{coin.id}</span>
+            </p>
+          </div>
+        )}
         {warnings.length > 0 && (
           <div className="heads-up">
             <strong>your rules would skip this one</strong>
@@ -174,6 +202,58 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
             </p>
           )}
         </fieldset>
+
+        {mode === 'practice' && (
+          <fieldset>
+            <legend>when?</legend>
+            <div className="chips">
+              <button
+                type="button"
+                aria-pressed={drop === null}
+                onClick={() => setDrop(null)}
+              >
+                now
+              </button>
+              <button
+                type="button"
+                aria-pressed={drop !== null}
+                onClick={() => setDrop(drop ?? '10')}
+              >
+                when it gets cheaper
+              </button>
+            </div>
+            {drop !== null && (
+              <div className="target-inputs">
+                <label>
+                  buy after a fall of
+                  <span className="chip-input">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      aria-label="fall in percent before it buys"
+                      aria-invalid={dropProblem !== null}
+                      value={drop}
+                      onChange={(event) => setDrop(event.target.value)}
+                    />
+                    <span aria-hidden="true">%</span>
+                  </span>
+                </label>
+              </div>
+            )}
+            {dropProblem ? (
+              <p className="error" role="alert">
+                {dropProblem}
+              </p>
+            ) : (
+              dropPct !== null && (
+                <p className="fine">
+                  buys at {formatPrice(quote.priceUsd * (1 - dropPct / 100))} or
+                  lower, while autopilot is on.
+                </p>
+              )
+            )}
+          </fieldset>
+        )}
 
         <fieldset>
           <legend>sell on its own at</legend>
@@ -210,13 +290,15 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
           <button
             type="submit"
             className="primary"
-            disabled={buying || problem !== null || !targets}
+            disabled={
+              buying || problem !== null || dropProblem !== null || !targets
+            }
           >
             {buying
               ? mode === 'live'
                 ? 'look at your wallet'
                 : 'getting the price'
-              : `${mode === 'live' ? 'buy with real money,' : 'buy'} ${problem || amount === null ? '' : formatUsd(amount)}`}
+              : `${mode === 'live' ? 'buy with real money,' : dropPct === null ? 'buy' : 'place order for'} ${problem || amount === null ? '' : formatUsd(amount)}`}
           </button>
         </div>
       </form>

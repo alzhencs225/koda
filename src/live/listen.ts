@@ -7,6 +7,8 @@ const RECONNECT_MS = 5_000
 const MAX_RECONNECT_MS = 60_000
 /** The free connection closes quiet lines, so say hello now and then. */
 const HELLO_MS = 30_000
+/** A busy service sometimes forgets a wallet. Then koda connects again. */
+const ACCEPT_MS = 10_000
 
 export interface Listener {
   /** True while every wallet is being listened to. */
@@ -18,10 +20,11 @@ export interface Listener {
 export function listenTo(
   rpcUrl: string,
   wallets: string[],
-  onMove: () => void,
+  onMove: (signature?: string) => void,
 ): Listener {
   let socket: WebSocket | undefined
   let hello: ReturnType<typeof setInterval> | undefined
+  let patience: ReturnType<typeof setTimeout> | undefined
   let again: ReturnType<typeof setTimeout> | undefined
   let accepted = 0
   let wait = RECONNECT_MS
@@ -29,6 +32,7 @@ export function listenTo(
 
   function close() {
     clearInterval(hello)
+    clearTimeout(patience)
     accepted = 0
     if (!socket) return
     socket.onclose = null
@@ -51,6 +55,9 @@ export function listenTo(
       retry()
       return
     }
+    patience = setTimeout(() => {
+      if (accepted < wallets.length) retry()
+    }, ACCEPT_MS)
     const send = (id: number, method: string, params?: unknown[]) =>
       socket?.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
 
@@ -68,7 +75,9 @@ export function listenTo(
         id?: number
         error?: unknown
         method?: string
-        params?: { result?: { value?: { err?: unknown } } }
+        params?: {
+          result?: { value?: { err?: unknown; signature?: string } }
+        }
       }
       try {
         message = JSON.parse(String(data))
@@ -78,10 +87,11 @@ export function listenTo(
       if (message.id && message.error) return
       if (message.id) {
         accepted += 1
-        wait = RECONNECT_MS
+        if (accepted >= wallets.length) wait = RECONNECT_MS
       }
       if (message.method === 'logsNotification') {
-        if (!message.params?.result?.value?.err) onMove()
+        const value = message.params?.result?.value
+        if (!value?.err) onMove(value?.signature)
       }
     }
     socket.onclose = retry
@@ -95,5 +105,31 @@ export function listenTo(
       clearTimeout(again)
       close()
     },
+  }
+}
+
+/** How many trades to remember, to notice that two services tell the same. */
+const REMEMBERED = 200
+
+/** Listens to more than one service, so the fastest one rings first. */
+export function listenToAll(
+  rpcUrls: string[],
+  wallets: string[],
+  onMove: () => void,
+): Listener {
+  const heard = new Set<string>()
+  const lines = rpcUrls.map((rpcUrl) =>
+    listenTo(rpcUrl, wallets, (signature) => {
+      if (signature) {
+        if (heard.has(signature)) return
+        heard.add(signature)
+        if (heard.size > REMEMBERED) heard.delete([...heard][0])
+      }
+      onMove()
+    }),
+  )
+  return {
+    ready: () => lines.some((line) => line.ready()),
+    stop: () => lines.forEach((line) => line.stop()),
   }
 }

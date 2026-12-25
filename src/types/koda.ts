@@ -144,6 +144,18 @@ export interface Targets {
   maxMinutes?: number
 }
 
+/** Buys a coin once its price fell to a level you chose. */
+export interface Order {
+  id: string
+  coinId: string
+  symbol: string
+  sizeUsd: number
+  /** Buy at this price or lower. */
+  priceUsd: number
+  placedAt: string
+  targets: Targets
+}
+
 /** Practice and live each have their own account, so they never mix. */
 export interface Account {
   autopilot: boolean
@@ -153,6 +165,8 @@ export interface Account {
   /** Coins to never buy, by name or address, in lowercase. */
   neverBuy: string[]
   positions: Position[]
+  /** Practice only. Missing when there never was one. */
+  orders?: Order[]
   activity: ActivityItem[]
   /** Total value over time, oldest first. */
   history: ValuePoint[]

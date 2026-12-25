@@ -1,7 +1,13 @@
 import { checkCoinRules } from '../engine/rules'
-import { applyNews, gatherNews } from '../live/liveRound'
+import { ordersOf } from '../engine/orders'
+import { openPositions } from '../engine/account'
+import { applyNews, gatherNews, gatherPrices } from '../live/liveRound'
+import { listenToAll } from '../live/listen'
+import type { Listener } from '../live/listen'
+import { PUBLIC_RPC_URL, SOLANA_RPC_URL } from '../live/services'
 import { scanCoins } from '../live/scan'
 import type { Account, AppState } from '../types/koda'
+import type { MakeLink } from './links'
 import { describeActivity, describeCoin, newActivity } from './alerts'
 
 // One step of the bot. scripts/bot.mjs repeats it and saves the result.
@@ -13,6 +19,7 @@ export {
   unlockBackup,
 } from '../state/backup'
 export { sendAlert, toMessages } from './alerts'
+export { linkMaker } from './links'
 
 /** At most this many coins per scan, so your phone stays calm. */
 const MAX_COINS = 3
@@ -20,26 +27,60 @@ const MAX_COINS = 3
 export interface StepResult {
   state: AppState
   lines: string[]
+  /** A new transaction could not be read yet, so ask again soon. */
+  unread: boolean
 }
+
+interface StepOptions {
+  tellSkips: boolean
+  link?: MakeLink
+  /** Only prices, to see if a trade reached a target. */
+  quick?: boolean
+}
+
+/** True while something can happen because of a price. */
+export const needsPrices = ({ practice }: AppState) =>
+  openPositions(practice).length + ordersOf(practice).length > 0
+
+/** Rings when a wallet does something. Your own connection is used alone. */
+export const listenFor = (
+  rpcUrl: string,
+  wallets: string[],
+  onMove: () => void,
+): Listener =>
+  listenToAll(
+    rpcUrl ? [rpcUrl] : [PUBLIC_RPC_URL, SOLANA_RPC_URL],
+    wallets,
+    onMove,
+  )
 
 /** Checks your traders once, the same way the website does. */
 export async function botStep(
   state: AppState,
-  tellSkips: boolean,
+  { tellSkips, link, quick = false }: StepOptions,
 ): Promise<StepResult> {
   const before: Account = { ...state.practice, autopilot: true }
-  const news = await gatherNews(before, state.rpcUrl)
+  const news = quick
+    ? await gatherPrices(before)
+    : await gatherNews(before, state.rpcUrl)
   const practice = applyNews(before, news, new Date().toISOString())
   const lines = newActivity(before, practice)
     .filter((item) => tellSkips || item.outcome !== 'skipped')
-    .map(describeActivity)
-  return { state: { ...state, practice }, lines }
+    .map((item) => {
+      const bought = practice.positions.find(
+        (position) => item.id === `buy-${position.id}`,
+      )
+      return describeActivity(item, link, bought?.coinId)
+    })
+  const unread = news.unread ?? false
+  return { state: { ...state, practice }, lines, unread }
 }
 
 /** Coins that started moving since the last scan and pass your rules. */
 export async function scanStep(
   account: Account,
   seen: Set<string>,
+  link: MakeLink,
 ): Promise<string[]> {
   const first = seen.size === 0
   const fresh = (await scanCoins('hot')).filter((coin) => !seen.has(coin.id))
@@ -55,5 +96,5 @@ export async function scanStep(
         ).length === 0,
     )
     .slice(0, MAX_COINS)
-    .map(describeCoin)
+    .map((coin) => describeCoin(coin, link))
 }

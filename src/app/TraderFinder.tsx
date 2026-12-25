@@ -5,6 +5,7 @@ import { findTraders } from '../live/findTraders'
 import type { Candidate } from '../live/findTraders'
 import { REPORT_SIZE_USD, studyWallet } from '../live/peekWallet'
 import type { WalletReport } from '../live/peekWallet'
+import { addToBoard } from '../state/board'
 import { getState, updateAccount } from '../state/store'
 import type { Follow, Mode } from '../types/koda'
 import { formatSignedUsd, shortAddress, toneOf } from '../utils/format'
@@ -73,6 +74,7 @@ function TraderFinder({
         const report = await studyWallet(getState().rpcUrl, wallet, {
           lookBack: LOOK_BACK,
         }).catch(() => null)
+        if (report && !gone) addToBoard(wallet, report)
         list = list.map((item) =>
           item.wallet === wallet ? { ...item, report } : item,
         )

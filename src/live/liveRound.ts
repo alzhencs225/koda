@@ -6,6 +6,7 @@ import {
   traderSold,
   withPrice,
 } from '../engine/account'
+import { fillOrders, ordersOf } from '../engine/orders'
 import type { Account } from '../types/koda'
 import { readTrades, SOL_MINT } from './readTrades'
 import type { WalletTrade } from './readTrades'
@@ -92,7 +93,9 @@ async function readWallet(
 
 /** Only new prices, to see if a trade reached one of its targets. */
 export async function gatherPrices(account: Account): Promise<LiveNews> {
-  const mints = new Set(openPositions(account).map((item) => item.coinId))
+  const mints = new Set(
+    [...openPositions(account), ...ordersOf(account)].map((item) => item.coinId),
+  )
   const quotes = mints.size > 0 ? await fetchQuotes([...mints]) : {}
   return { trades: [], cursors: {}, quotes }
 }
@@ -145,6 +148,7 @@ export async function gatherNews(
 
   const mints = new Set([
     ...open.map((item) => item.coinId),
+    ...ordersOf(account).map((order) => order.coinId),
     ...news.trades.map((trade) => trade.mint),
   ])
   if (mints.size > 0) news.quotes = await fetchQuotes([...mints])
@@ -212,10 +216,14 @@ export function applyNews(
     )
   }
 
+  // A real buy needs your approval, so there are no orders in live mode.
+  if (!real) next = fillOrders(next, now)
   next = recordValue(applyTargets(next, now, Boolean(real)), now)
 
-  // Only remember coins you hold, so saved data stays small.
-  const held = new Set(openPositions(next).map((item) => item.coinId))
+  // Only remember coins you hold or wait for, so saved data stays small.
+  const held = new Set(
+    [...openPositions(next), ...ordersOf(next)].map((item) => item.coinId),
+  )
   return {
     ...next,
     coins: Object.fromEntries(

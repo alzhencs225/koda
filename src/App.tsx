@@ -18,7 +18,7 @@ function App() {
   if (route.page !== 'app') return <LandingPage />
   return (
     <Suspense fallback={null}>
-      <AppShell tab={route.tab} />
+      <AppShell tab={route.tab} coin={route.coin} />
     </Suspense>
   )
 }

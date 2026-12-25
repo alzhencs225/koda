@@ -3,6 +3,8 @@ import type { Follow } from '../types/koda'
 // Base58 leaves out 0, O, I and l because they are easy to mix up.
 const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 
+export const isSolanaAddress = (text: string) => SOLANA_ADDRESS.test(text)
+
 /**
  * Checks the format of an already trimmed address. Returns an error message,
  * or null when it is fine. This does not prove that the wallet exists.

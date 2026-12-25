@@ -1,4 +1,5 @@
 import { openPositions } from '../engine/account'
+import { ordersOf } from '../engine/orders'
 import type { Account } from '../types/koda'
 import { formatTime } from '../utils/format'
 import type { LiveStatus } from './useAutopilot'
@@ -8,14 +9,15 @@ export function describeStatus(account: Account, status: LiveStatus): string {
   const names = account.follows
     .filter((follow) => follow.active)
     .map((follow) => follow.name)
-  if (names.length === 0 && openPositions(account).length === 0) {
+  const waiting = openPositions(account).length + ordersOf(account).length
+  if (names.length === 0 && waiting === 0) {
     return 'you are not copying anyone right now.'
   }
   if (!account.autopilot) return 'paused. nothing is bought or sold for you.'
 
   const copying =
     names.length === 0
-      ? 'watching your open trades while this page is open.'
+      ? 'watching your trades and orders while this page is open.'
       : `copying ${listNames(names)} while this page is open.`
   if (status.elsewhere) {
     return 'autopilot is running in another koda tab. it moves here when you close that one.'

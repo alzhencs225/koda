@@ -4,6 +4,10 @@ The website only works while it is open. The bot does the same job without it:
 it runs on your computer, watches the wallets you copy in practice mode, and writes
 to Discord or Telegram when something happens.
 
+New trades usually reach it within seconds, because Solana tells the bot when a
+wallet does something. If that connection is down, it checks every 15 seconds.
+Prices of what you hold are checked about every 5 seconds.
+
 It makes **paper trades only**. It never asks for a wallet, seed phrase or
 private key, and it cannot move money.
 
@@ -78,10 +82,23 @@ from there next time. Buys that happened while it was off are not copied.
 - The bot and the website each have their own account while they run, so their
   trades can differ.
 
+## Buy it yourself from an alert
+
+Each buy alert ends with a link. It opens koda on that coin, with the buy screen
+ready. **The link never buys anything.** You choose the amount and press buy, and
+in live mode you also approve it in your own wallet.
+
+On a phone, your wallet is inside its own app. Add `KODA_WALLET=phantom` or
+`KODA_WALLET=solflare`, and links open koda inside that app. That is a separate
+browser, so choose live mode and connect your wallet there once. I followed the
+public docs of both apps, but have not tested it on every phone.
+
 ## More settings
 
 | Line in `.env.local` | What it does |
 | --- | --- |
 | `KODA_SCAN=on` | Tells you when a new coin starts moving and passes your rules |
 | `KODA_TELL_SKIPS=on` | Also tells you about buys your rules skipped |
+| `KODA_WALLET=phantom` | Opens links inside the Phantom app, or `solflare` |
+| `KODA_SITE=https://...` | Links to your own copy of koda instead of the public one |
 | `KODA_RPC_URL=https://...` | Uses your own Solana connection |

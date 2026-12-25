@@ -5,6 +5,8 @@ import type { SolanaTransaction } from './readTrades'
 
 /** A free public Solana connection that browsers may use. */
 export const PUBLIC_RPC_URL = 'https://solana-rpc.publicnode.com'
+/** Solana's own free connection. It does not take websites, only programs. */
+export const SOLANA_RPC_URL = 'https://api.mainnet-beta.solana.com'
 
 const PRICE_URL = 'https://api.dexscreener.com/tokens/v1/solana'
 const POOLS_URL = 'https://api.dexscreener.com/token-pairs/v1/solana'

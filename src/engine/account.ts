@@ -587,6 +587,7 @@ export function buyCoin(
   sizeUsd: number,
   targets: Targets,
   now: string,
+  why = 'you picked this one',
 ): Account {
   const coin = account.coins[coinId]
   if (!coin || checkOwnBuy(account, sizeUsd)) return account
@@ -615,7 +616,7 @@ export function buyCoin(
       traderName: YOU,
       symbol: coin.symbol,
       amountUsd: sizeUsd,
-      reasons: [{ topic: 'own pick', text: 'you picked this one' }],
+      reasons: [{ topic: 'own pick', text: why }],
     },
   )
 }
