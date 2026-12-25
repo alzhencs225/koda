@@ -1,6 +1,17 @@
 import type { ReactNode } from 'react'
 
 const FACES: Record<string, ReactNode> = {
+  'sample-fern': (
+    <>
+      <rect width="48" height="48" fill="#244121c" />
+      <ellipse cx="24" cy="29" rx="16" ry="12" fill="#8fd66b" />
+      <circle cx="15" cy="17" r="6.500" fill="#8fd66b" />
+      <circle cx="33" cy="17" r="6.500" fill="#8fd66b" />
+      <circle cx="15" cy="17" r="3.800" fill="#fff" />
+      <circle cx="33" cy="17" r="3.800" fill="#fff" />
+      <circle cx="16" cy="17" r="2" fill="#12230d" />
+    </>
+  ),
   'sample-otis': (
     <>
       <rect width="48" height="48" fill="#3b3354" />
@@ -10,6 +21,10 @@ const FACES: Record<string, ReactNode> = {
       <circle cx="18" cy="23" r="3" fill="#171321" />
       <circle cx="30" cy="23" r="3" fill="#171321" />
       <path d="M24 26l3 5h-6z" fill="#ffd447" />
+      <path d="M16 31q8 7 16 0" stroke="#12230d" strokeWidth="2" fill="none"
+      strokeLinecap="round" />
+      <circle cx="13" cy="29" r="2.200" fill="#ff9d8a"/>
+      <circle cx="35" cy="29" r="2.200" fill="#ff9d8a"/>
     </>
   ),
   'sample-pip': (

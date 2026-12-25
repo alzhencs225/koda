@@ -518,7 +518,7 @@
 
 .agree-crew {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10px;
 }
 
@@ -693,7 +693,7 @@
 
 .crew ul {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 32px;
   margin-top: 48px;
 }
@@ -1097,8 +1097,7 @@
   }
 
   .agree-crew .face {
-    width: 48px;
-    height: 48px;
+    gap: 4x;
   }
 
   .crew ul {

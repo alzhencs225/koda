@@ -13,7 +13,7 @@ browser, with no sign-up.
 
 | | Practice | Live |
 | --- | --- | --- |
-| Traders | Four made-up characters | Any Solana wallet address |
+| Traders | Five made-up characters | Any Solana wallet address |
 | Trades and prices | A made-up market | Real, read from Solana and DexScreener |
 | Your balance | A pretend $1,000 | A pretend $1,000 |
 

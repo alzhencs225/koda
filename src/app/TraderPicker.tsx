@@ -88,8 +88,8 @@ function TraderPicker({
           </ul>
           <p className="fine">
             {available.length === 0
-              ? 'you already copy all four. switch to live to copy real wallets.'
-              : 'these four are characters we made up, trading made-up coins. switch to live to copy real wallets.'}
+              ? 'you already copy all five. switch to live to copy real wallets.'
+              : 'these five are characters we made up, trading made-up coins. switch to live to copy real wallets.'}
           </p>
         </>
       ) : (
