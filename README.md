@@ -33,8 +33,8 @@ The five characters on the website trade in a made-up market. They are only a de
   follows the price up, and a time limit
 - In practice: sell half at the take profit and let the rest run, and sell the
   same share they sell. Real trades are always sold whole.
-- A trader finder: wallets that take money out of today's top gainers, ranked by
-  what copying them would have made
+- A trader finder: wallets that took money out of today's biggest rises,
+  ranked by what copying them would have made
 - A report on any wallet: coins won, profit, how long they hold, and warnings
   about lucky wins, losers they still hold and trades too fast to copy
 - Your own leaderboard: every wallet you got a report on, ranked by their
@@ -57,9 +57,11 @@ The five characters on the website trade in a made-up market. They are only a de
 - Pause, sell one trade or sell everything with one button
 - A market page: look up a coin and buy it yourself, with a warning when your
   own rules would have skipped it
-- A live scanner: top gainers, coins that are moving or just launched, and a
-  filter for your rules
-- Real candle charts, safety checks and a list of who is buying a coin
+- A live scanner: the biggest rises, the most active, the most traded and the
+  newest coins, and a filter for your rules
+- A watchlist, with how far each coin moved since you added it
+- Real candle charts, what a coin's maker can still do, and a list of who is
+  buying it
 - Real trades through Jupiter with a limit per trade and per day, each one
   approved in your wallet
 - Alerts on Discord or Telegram while the website is closed, with the
@@ -74,8 +76,10 @@ The five characters on the website trade in a made-up market. They are only a de
 - An optional account with a username and 12 words, without an email
 - A backup file, to keep your data safe or move it to another computer
 - A picture of any practice trade to share. It always says the money was pretend
-- Finished trades with the price in, the price out and the time held, which you
-  can save as a spreadsheet
+- Your own note on any practice trade: why you did it, or what you learned
+- Finished trades with the price in, the price out, the time held and your note,
+  which you can save as a spreadsheet
+- A check of your own Solana connection before koda saves it
 
 ## How copying works
 
@@ -95,7 +99,7 @@ your rules against current prices from DexScreener.
 - The scanner and charts use a free service with a low limit, so they can be a
   minute behind.
 - fomo has no public API and its terms do not allow bots, so koda does not read
-  it. Top gainers come from public Solana market data instead.
+  it. The biggest rises come from public Solana market data instead.
 - Buys older than two minutes are not copied. Sells always are.
 - It reads up to 10 new transactions per wallet each time, so it can miss trades
   from very busy wallets.
@@ -142,15 +146,16 @@ npm run dev
 
 ```text
 src/
-  landing/      the website
+  landing/      the website, privacy and terms
   app/          the app screens: Autopilot, Market, Traders, Rules, Settings
+  bot/          the alert bot's commands and messages
   components/   small pieces both of them use
   engine/       copying, rules and the demo market, with no React in it
   live/         reading real wallets and prices
   state/        the store, saving and loading
   types/        shared types
   utils/        formatting, validation and page addresses
-  styles/       base.css, landing.css and app.css
+  styles/       base, landing, app, live and motion
 ```
 
 Built with React, TypeScript and Vite. Wallets are found through
@@ -161,9 +166,10 @@ Built with React, TypeScript and Vite. Wallets are found through
 `src/landing/trades.json` holds real finished trades read from Solana by
 `scripts/collect-trades.mjs`. The panels show the best trade found for each
 coin. Coins where several wallets bought and sold in step are left out, because
-that is often one person. The strip shows only the winning trades in that file.
-The `sample` list also holds the losing ones, so you can see both. The demo on the
-website plays one of the better runs of its made-up market.
+that is often one person. The website
+shows six that went up, and says so. The `sample` list also holds the losing ones,
+so you can see both. The demo on the website plays one of the better runs of its
+made-up market, and says that too.
 Results are before network fees, and dollar amounts use the price of SOL on the
 day of collection.
 
@@ -176,14 +182,15 @@ buy and sell in several parts.
 
 Everything is saved in your browser under `koda_state_v6`. There is no koda
 server. The wallet addresses you copy are sent to the Solana
-connection. The coins involved, and anything you type into the market search, are
-looked up on DexScreener. The scanner lists come from Jupiter, and charts and buyers from GeckoTerminal,
+connection. The coins involved, the ones you watch, and anything you type
+into the market search are looked up on DexScreener. The scanner lists come from Jupiter, and charts and buyers from GeckoTerminal,
 and real price checks go to Jupiter. The bot also sends its alerts to the Discord
 or Telegram you set up.
 
 What koda saves is encrypted. You can lock it with a username and 12 words, or with
 a password. Backups always need a password. [SECURITY.md](SECURITY.md) explains what this protects, what it does not,
-and how to report a problem.
+and how to report a problem. The website has a [privacy page](https://alzhencs225.github.io/koda/#/privacy)
+and [terms](https://alzhencs225.github.io/koda/#/terms) in plain words.
 
 ## Not financial advice, and non-custodial
 

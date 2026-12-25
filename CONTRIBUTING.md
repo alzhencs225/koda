@@ -15,5 +15,5 @@ npm run lint
 npm run build
 ```
 
-A few rules never change: no fees, no accounts, no tracking, and koda never asks
+A few rules never change: no fees, no accounts on a server, no tracking, and koda never asks
 for a seed phrase or private key. Never put keys, tokens or webhooks in the code.

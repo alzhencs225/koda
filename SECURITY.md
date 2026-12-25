@@ -23,6 +23,9 @@ from you.
 - koda does not buy coins whose maker can freeze, take, pause or block them, or
   takes a cut of each trade.
 - Real money is off each time the page opens, with a limit per trade and per day.
+- koda talks to a wallet for the first time when you click connect. Later it links
+  the same account again by itself, but only in live mode. If the wallet has another
+  account open, koda asks you to connect again.
 
 **Your data**
 
@@ -39,12 +42,25 @@ from you.
 - None of koda's 256 words is on the list that wallets use. A wallet's seed phrase typed
   into koda is refused right away and never saved.
 - Backups are always locked with a password.
+- After five wrong tries, the sign-in page waits longer each time, up to a minute.
+  That slows down a person at your computer. It does not slow down a program that
+  copied your saved data, so choose a long password.
+- Saved data is checked field by field when koda opens. A broken item is left out, you
+  are told, and you can save the old text. If something in the list of real trades is
+  wrong, you have to agree to your limits again.
 
 **The website**
 
-- A content security policy lets only koda's own code run.
+- A content security policy lets only koda's own code run, and the browser refuses
+  any code that writes text into the page as HTML.
+- Names and numbers from outside services are cleaned before koda shows, saves or
+  counts with them. Invisible and direction-changing letters are taken out, because
+  they can make one coin look like another.
+- koda does not follow a service that sends it on to another address.
+- Your own Solana connection has to use https and has to be the real network.
 - koda refuses to run inside other websites.
-- Publishing uses pinned versions, and tests run first.
+- Publishing uses pinned versions. Tests and checks of the packages and their
+  signatures run first.
 
 ## What koda cannot do
 
@@ -61,10 +77,12 @@ No software is impossible to hack. Be honest with yourself about these:
   `alzhencs225.github.io` could ask your browser to open koda's data when you have no
   account or password. An own domain name solves this.
 - koda has not been checked by an outside security company.
+- GitHub Pages cannot send security headers, so the policy is inside the page
+  itself. That covers most of it, but not every kind of header.
 - `.env.local`, used by the bot, and trades you save as a spreadsheet are plain
   text.
 
-## Stay safe
+## What you can do
 
 1. Use a new wallet for koda with only money you can lose.
 2. Read what your wallet shows before you approve.

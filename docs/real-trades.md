@@ -1,7 +1,7 @@
 # Real trades
 
 koda's live mode trades with the real SOL in your own wallet. This page
-says how that works and what koda does to keep you safe.
+says how that works and what koda checks for you.
 
 **Real trades can lose all the money you put in.** Most small coins lose value.
 If you are not an adult where you live, do this only together with one. Check
@@ -40,7 +40,7 @@ Some trading bots do trade while you sleep. They can, because they hold the key 
 a wallet with your money in it. If they get hacked, that money is gone. koda has no
 server to keep such a key safe, so it asks you instead.
 
-## How koda keeps it safe
+## What koda checks
 
 - Autopilot is off every time you open the page, and off again when you change wallets.
 - No buys above your limits. Trades with an unknown result count as spent.
