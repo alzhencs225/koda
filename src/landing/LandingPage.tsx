@@ -139,7 +139,7 @@ const COMPARISON = [
   {
     what: 'practice',
     koda: 'the real market with a pretend $1,000',
-    mofo: 'no practice mode on the pages i read',
+    mofo: 'no practice mode on the pages checked',
   },
   {
     what: 'when a coin cannot be checked',

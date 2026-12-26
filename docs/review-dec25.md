@@ -112,7 +112,7 @@ A report says what copying someone would have made. It could not say if a stop l
 - It counts the bad price first when one bar of the chart reached both targets, and it cannot sell at a stop that the price jumped over.
 - A chart that does not fit to what the trader paid is left out.
 - **Use** fills the plan in when you copy them. If you copy them already, it changes that trader.
-- The free chart service takes about five requests a minute, which I measured. So the test takes a minute or two, and shows each trade as soon as it has it.
+- The free chart service takes about five requests a minute, as measured. So the test takes a minute or two, and shows each trade as soon as it has it.
 - It says how few trades it used, and that a plan that fits the past best is often luck.
 
 The same test works on **your own trades**, for everything at once or for one trader. There a plan can only sell earlier than you did, and koda says so. In Telegram it is `/plans ADDRESS`.
@@ -207,7 +207,7 @@ All 100 are done.
 30. The bot checks `KODA_RPC_URL` in the same way
 31. After five wrong tries, signing in takes longer each time, up to a minute
 32. Trusted types: the browser refuses code that writes text into the page as HTML
-33. Publishing checks all packages, not only the ones that ship
+33. Publishing checks every package, also the ones that do not ship
 34. Publishing checks package signatures
 35. Publishing runs the linter
 36. Pull requests get the same checks, with no secrets and read-only access
@@ -327,7 +327,7 @@ All 100 are done.
 
 ## The two videos
 
-I read these from their captions. Neither is about looks, so the design choices are my own.
+These were read from their captions only. Neither one is about looks.
 
 **"Everybody's vibe coded app is getting hacked"**: test only your own things, no keys in code or history, limit password tries, update old parts, check everything, then check again. All done where it applies. koda has no server login and no admin pages.
 
@@ -347,9 +347,9 @@ I read these from their captions. Neither is about looks, so the design choices 
 | Pictures and names | Own drawings. The terms say koda is not connected to others |
 | Local laws, other risks | The terms warn about them. **This is not legal advice, and no lawyer read it** |
 
-## Look at these yourself
+## To check
 
-1. The six real trades now say they were picked because they went up. Earlier you asked for no such note. Your newer goal was no hype, so I followed that.
+1. The six real trades now say they were picked because they went up. An earlier request was for no such note. The newer goal was no hype, so that one won.
 2. "will copying someone make me money?" now answers that nobody can promise that.
-3. Read the privacy and terms pages. They speak in your name.
+3. Read the privacy and terms pages. They speak in my name.
 4. The order of the website changed, and the ticker is gone.

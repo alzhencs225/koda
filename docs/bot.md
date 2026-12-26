@@ -127,8 +127,8 @@ in live mode you also approve it in your own wallet.
 
 On a phone, your wallet is inside its own app. Add `KODA_WALLET=phantom` or
 `KODA_WALLET=solflare`, and links open koda inside that app. That is a separate
-browser, so choose live mode and connect your wallet there once. I followed the
-public docs of both apps, but have not tested it on every phone.
+browser, so choose live mode and connect your wallet there once. This follows the
+public docs of both apps. It is not tested on every phone.
 
 ## More settings
 

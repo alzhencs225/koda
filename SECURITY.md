@@ -79,7 +79,7 @@ from you.
 
 ## What koda cannot do
 
-No software is impossible to hack. Be honest with yourself about these:
+Any software can be hacked. Keep these in mind:
 
 - **Solana is public.** Anyone can look up an address and its trades. The Solana
   connection, DexScreener, GeckoTerminal and Jupiter see your internet address and

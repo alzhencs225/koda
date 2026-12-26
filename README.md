@@ -20,7 +20,7 @@ browser, with no sign-up.
 | Your money | A pretend $1,000 | The SOL in the wallet you link |
 | You need | Nothing | A Solana wallet, and your OK for each trade |
 
-**koda is completely free and open source, made by [alzhencs225](https://github.com/alzhencs225).**
+**koda is free and open source, made by [alzhencs225](https://github.com/alzhencs225).**
 No fees, no paid plan, no sign-up. Use it, change it and share it. If you publish your
 own version, [keep the credit and share your code](#license).
 
@@ -143,7 +143,7 @@ December 24, 2026. It may have changed.
 | --- | --- | --- |
 | Who has the keys | Only your own wallet | A wallet the bot makes for you, with key export |
 | Real trades | You approve each one, with the page open | Made for you, also while you sleep |
-| Practice | The real market with a pretend $1,000 | None on the pages I read |
+| Practice | The real market with a pretend $1,000 | None on the pages checked |
 | A coin cannot be checked | Skips it | Goes ahead with the buy |
 | Finding people | By wallet address, with a report of their past and your own leaderboard | By username or address, with leaderboards |
 | While the page is closed | A free bot on your computer tells you within seconds, with a link to buy. It trades paper money by itself | Its Telegram bot trades for you |
@@ -227,17 +227,13 @@ or Jupiter.
 
 ## How it was made
 
-I did all planning, framework, and research beforehand on how I could execute this
-project. Claude Code was used in the design and execution of planning in this
-project.
+I made the plan for koda. I decided what it should do and how it should look.
+Then I used [Claude Code](https://claude.com/claude-code) to build it and write
+the code. I typed some of the website text and styles myself.
 
-Most of the code was written with [Claude Code](https://claude.com/claude-code),
-directed by me. That includes the live mode, the losing streak rule, the never
-buy list, the trade highlights, the trader reports and the trader finder. I typed
-some of the website text and styles by hand.
-
-Later research, done with Claude Code, included [mofo.gg](https://mofo.gg), a copy
-trading bot for Telegram. No code, text or images were taken from it.
+I picked [mofo.gg](https://mofo.gg), a copy trading bot for Telegram, to compare
+koda with, and researched it with Claude Code. No code, text or images were taken
+from it.
 
 ## License
 
