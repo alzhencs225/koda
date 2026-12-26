@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Position } from '../types/koda'
 import { createAccount } from './account'
-import { checkRealBuy, nextRealTrade, realHoldings, spentToday } from './realPlan'
+import { checkRealBuy, nextRealTrade, NOT_HELD, realHoldings, spentToday, tradesToShow } from './realPlan'
 import type { RealBook, RealTrade } from './realPlan'
 
 const at = (seconds: number) =>
@@ -73,6 +73,8 @@ it('stops at the daily limit and needs your agreement', () => {
 it('sells when the paper trade closed, and only for the same wallet', () => {
   const closed = paper('a', { closedAt: at(15), exitPriceUsd: 1 })
   expect(next([closed], book(real('r')))).toMatchObject({ side: 'sell' })
+  // Real trades were switched off in settings.
+  expect(next([closed], { ...book(real('r')), agreed: false })).toBeNull()
   expect(next([paper('a')], book(real('r')))).toBeNull()
   expect(next([closed], book(real('r', { wallet: 'other' })))).toBeNull()
 })
@@ -88,4 +90,49 @@ it('tries a failed sale again, but stops when you say no', () => {
     .toBeNull()
   expect(realHoldings(book(sale('s', 'unsure', 16), real('r')))).toEqual([])
   expect(realHoldings(book(sale('s', 'failed', 16), real('r')))).toHaveLength(1)
+})
+
+it('does not let a busy service end a stop loss', () => {
+  const closed = paper('a', { closedAt: at(15), exitPriceUsd: 1 })
+  const tries = (count: number, change: Partial<RealTrade> = {}) =>
+    Array.from({ length: count }, (_, i) =>
+      real(`s${i}`, {
+        side: 'sell',
+        buyId: 'r',
+        positionId: undefined,
+        status: 'failed',
+        at: at(100),
+        ...change,
+      }),
+    )
+  const after = (seconds: number, ...sales: RealTrade[]) =>
+    next([closed], book(...sales, real('r')), at(100 + seconds))
+  // Each try waits twice as long as the one before, up to ten minutes.
+  expect(after(119, ...tries(3))).toBeNull()
+  expect(after(120, ...tries(3))).toMatchObject({ side: 'sell' })
+  expect(after(600, ...tries(12))).toMatchObject({ side: 'sell' })
+  expect(after(9_999, ...tries(20))).toBeNull()
+  // Solana refused these, and each one cost a fee.
+  expect(after(9_999, ...tries(3, { signature: 'x' }))).toBeNull()
+  // There is nothing left to sell.
+  expect(after(9_999, ...tries(1, { note: NOT_HELD }))).toBeNull()
+})
+
+it('is not held up by a buy without coins', () => {
+  expect(realHoldings(book(real('r', { coins: '0' })))).toEqual([])
+  expect(realHoldings(book(real('r', { coins: undefined })))).toEqual([])
+})
+
+it('always shows what still needs you, however old it is', () => {
+  const sale = { side: 'sell', buyId: 'held', status: 'failed' } as const
+  const list = book(
+    real('try2', sale),
+    real('try1', sale),
+    real('new', { status: 'declined' }),
+    real('old', { status: 'declined' }),
+    real('lost', { status: 'unsure' }),
+    real('held'),
+  )
+  const shown = tradesToShow(list, 2).map((trade) => trade.id)
+  expect(shown).toEqual(['try2', 'new', 'lost', 'held'])
 })

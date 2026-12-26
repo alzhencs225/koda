@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { realHoldings } from '../engine/realPlan'
 import type { RealBook, RealTrade } from '../engine/realPlan'
 import { cleanDate } from '../utils/clean'
 import { isSolanaAddress } from '../utils/validation'
@@ -102,13 +103,29 @@ export async function refreshBook(): Promise<RealBook> {
 }
 
 /**
+ * Leaves out the oldest trades of a long list, but never a coin you still own
+ * or a trade without an answer. koda would forget to sell or to check those.
+ */
+export function shorten(current: RealBook, most = MAX_TRADES): RealTrade[] {
+  const { trades } = current
+  if (trades.length <= most) return trades
+  const held = new Set(realHoldings(current).map((trade) => trade.id))
+  return trades.filter(
+    (trade, index) =>
+      index < most ||
+      held.has(trade.id) ||
+      ['asking', 'sent', 'unsure'].includes(trade.status),
+  )
+}
+
+/**
  * Resolves when it is safely on the disk, and fails when it cannot save. A real
  * trade that is not written down could be made twice.
  */
 export async function updateBook(change: (book: RealBook) => RealBook) {
   await refreshBook()
   const next = change(book)
-  const trades = next.trades.slice(0, MAX_TRADES)
+  const trades = shorten(next)
   vault.setItem(REAL_KEY, JSON.stringify({ ...next, trades }))
   publish({ ...next, trades })
   await flushVault()

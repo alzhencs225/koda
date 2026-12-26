@@ -93,15 +93,21 @@ describe('targets on one trade', () => {
 })
 
 describe('selling a part', () => {
+  /** So big that your own trades do not move the price. */
+  const deep = (account: Account): Account => ({
+    ...account,
+    coins: { biscuit: { ...account.coins.biscuit, liquidityUsd: null } },
+  })
+
   it('keeps the rest open and the total value the same', () => {
-    const before = atPrice(buy(ready, 100), 2)
+    const before = deep(atPrice(buy(ready, 100), 2))
     const after = sellShare(before, 'own-1', 0.25, NOW, 'you sold a part')
     expect(openPositions(after).map((item) => item.sizeUsd)).toEqual([75])
     expect(totalValue(after)).toBeCloseTo(totalValue(before), 6)
   })
 
   it('adds up to the same result as selling once', () => {
-    const before = atPrice(buy(ready, 100), 2)
+    const before = deep(atPrice(buy(ready, 100), 2))
     let parts = sellShare(before, 'own-1', 0.5, NOW, 'part')
     parts = sellShare(parts, 'own-1', 0.5, NOW, 'part')
     parts = sellPosition(parts, 'own-1', NOW, 'rest')

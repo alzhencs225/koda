@@ -5,9 +5,9 @@ import Dialog from '../components/Dialog'
 import TargetPicker from '../components/TargetPicker'
 import {
   buyCoin,
+  buyPrice,
   checkOwnBuy,
-  COPY_GAP,
-  DEAD_LIQUIDITY_USD,
+  isDead,
   openPositions,
   withPrice,
 } from '../engine/account'
@@ -26,7 +26,7 @@ import type { CoinQuote } from '../live/services'
 import { useBook } from '../state/realBook'
 import { update, updateAccount, useKoda } from '../state/store'
 import type { Account, Mode, Targets } from '../types/koda'
-import { formatCompactUsd, formatPrice, formatUsd } from '../utils/format'
+import { formatCompactUsd, formatPrice, formatUsd, percentOf } from '../utils/format'
 import { parseAmount } from '../utils/validation'
 import CoinFacts from './CoinFacts'
 import LiveChart from './LiveChart'
@@ -85,13 +85,20 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
   const dropProblem =
     drop === null
       ? null
-      : dropPct === null || dropPct <= 0 || dropPct >= 100
+      : dropPct === null || dropPct < 1 || dropPct > 99
         ? 'type a fall from 1 to 99 percent.'
         : ordersOf(account).length >= MAX_ORDERS
           ? `you already have ${MAX_ORDERS} orders waiting.`
           : null
-  const dead =
-    quote.liquidityUsd !== null && quote.liquidityUsd < DEAD_LIQUIDITY_USD
+  const dead = isDead(quote)
+  /** What this buy costs above the price you see, in percent. */
+  const extraPct = dead
+    ? null
+    : percentOf(
+        buyPrice(account, { ...quote, trail: [] }, amount ?? 0) /
+          quote.priceUsd -
+          1,
+      )
   const held = openPositions(account).filter((item) => item.coinId === coin.id)
 
   // Only the rules about the coin itself. There is no trader in this buy.
@@ -119,24 +126,26 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
       const fresh = (await fetchQuotes([coin.id]))[coin.id]
       if (!fresh) throw new Error('no price')
       const now = new Date().toISOString()
+      let made = false
       updateAccount('practice', (current) => {
         const next = withPrice(current.coins[coin.id], fresh)
         const priced = { ...current, coins: { ...current.coins, [coin.id]: next } }
         const id = `own-${crypto.randomUUID()}`
         if (dropPct !== null) {
           const order = { id, coinId: coin.id, sizeUsd: amount, dropPct }
-          return placeOrder(priced, order, targets, now)
+          const waiting = placeOrder(priced, order, targets, now)
+          made = waiting !== priced
+          return made ? waiting : current
         }
-        return buyCoin(
-          priced,
-          id,
-          coin.id,
-          amount,
-          targets,
-          now,
-        )
+        const bought = buyCoin(priced, id, coin.id, amount, targets, now)
+        made = bought !== priced
+        return made ? bought : current
       })
-      onClose()
+      if (made) return onClose()
+      setError(
+        'the market changed while this was open, so nothing was bought. close it and look again.',
+      )
+      setBuying(false)
     } catch {
       setError('could not get a fresh price, so nothing was bought. try again.')
       setBuying(false)
@@ -308,7 +317,7 @@ function BuyDialog({ mode, account, coin, onClose }: BuyDialogProps) {
         <p className="fine">
           {mode === 'live'
             ? 'this is real money. your wallet opens, and nothing is bought until you approve it there. '
-            : `this is pretend money at the real price. you pay ${COPY_GAP * 100}% more, because buying moves it. `}
+            : `this is pretend money at the real price. ${extraPct === null ? '' : `you pay ${extraPct}% more, because a buy lands late and moves the price itself. `}`}
           {!account.autopilot &&
             'autopilot is paused, so it only sells at your targets once you start it.'}
         </p>

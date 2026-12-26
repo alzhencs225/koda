@@ -25,9 +25,11 @@ export function checkWalletAddress(
 
 /** Reads a number typed by a person. Returns null when it is not valid. */
 export function parseAmount(input: string): number | null {
-  const cleaned = input.replace(/[$,%\s]/g, '')
-  if (!/^\d+(\.\d+)?$/.test(cleaned)) return null
-  const value = Number(cleaned)
+  const cleaned = input.replace(/[$%\s]/g, '')
+  // Many countries write 1.5 as "1,5". Leaving out that comma would make it 15,
+  // so a comma only counts where it splits thousands.
+  if (!/^(\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d+)?$/.test(cleaned)) return null
+  const value = Number(cleaned.replaceAll(',', ''))
   return Number.isFinite(value) ? value : null
 }
 

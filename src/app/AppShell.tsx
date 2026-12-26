@@ -1,17 +1,27 @@
 import { useLayoutEffect } from 'react'
+import Credit from '../components/Credit'
 import Wordmark from '../components/Wordmark'
 import {
   openPositions,
-  STARTING_CASH_USD,
+  startOf,
   totalValue,
 } from '../engine/account'
 import { addressOf, canTrade, useConnection } from '../live/wallet'
+import { usePrefs, wearPrefs } from '../state/prefs'
 import { useBook } from '../state/realBook'
-import { hideDropped, resetAccount, update, useKoda } from '../state/store'
+import {
+  hideDropped,
+  resetAccount,
+  update,
+  updateAccount,
+  useKoda,
+} from '../state/store'
 import { ordersOf } from '../engine/orders'
 import type { Mode } from '../types/koda'
 import { formatSignedUsd } from '../utils/format'
+import { NOTICE_URL, REPO_URL } from '../utils/credit'
 import { download } from '../utils/download'
+import { TABS } from '../utils/useRoute'
 import type { Tab } from '../utils/useRoute'
 import { useOnline } from '../utils/useOnline'
 import { useTitle } from '../utils/useTitle'
@@ -19,6 +29,7 @@ import AutopilotTab from './AutopilotTab'
 import LiveDesk from './LiveDesk'
 import LiveGate from './LiveGate'
 import MarketTab from './MarketTab'
+import PriceAlerts from './PriceAlerts'
 import RulesTab from './RulesTab'
 import SettingsTab from './SettingsTab'
 import Toast from './Toast'
@@ -28,9 +39,9 @@ import { useAutopilot } from './useAutopilot'
 import { useBalance } from './useBalance'
 import { usePrices } from './usePrices'
 import { useRealAutopilot } from './useRealAutopilot'
+import { useShortcuts } from './useShortcuts'
 import Welcome from './Welcome'
 
-const TABS: Tab[] = ['autopilot', 'market', 'traders', 'rules', 'settings']
 const MODES: Mode[] = ['practice', 'live']
 
 /** For someone who wants to repair the old data by hand. */
@@ -43,11 +54,12 @@ const RawCopy = ({ text }: { text: string }) => (
   </button>
 )
 
-function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
+function AppShell({ tab, address }: { tab: Tab; address?: string }) {
   const { state, damaged, dropped, raw, saveFailed } = useKoda()
   const { mode } = state
   const online = useOnline()
   const real = useRealAutopilot()
+  const prefs = usePrefs()
   const connection = useConnection()
   const { agreed } = useBook()
   const linked = agreed && canTrade(connection)
@@ -69,11 +81,24 @@ function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
       (!live || linked),
   )
 
-  useTradeAlerts(mode, account.activity[0])
+  // A skipped buy is no news, and it must not hide a sale that came before it.
+  const latest = account.activity.find((item) => item.outcome !== 'skipped')
+  useTradeAlerts(mode, latest)
+  useShortcuts(prefs.keys === 'on', () => {
+    // Real money is never one key away.
+    if (live) return
+    updateAccount('practice', (current) => ({
+      ...current,
+      autopilot: !current.autopilot,
+    }))
+  })
 
   // Shows how you are doing in the browser tab while autopilot runs.
-  const change = formatSignedUsd(totalValue(account) - STARTING_CASH_USD)
-  useTitle(`${!live && account.autopilot ? change : tab} | koda.gg`)
+  const change = formatSignedUsd(totalValue(account) - startOf(account))
+  const showsChange = !live && account.autopilot && prefs.money === 'shown'
+  useTitle(`${showsChange ? change : tab} | koda.gg`)
+
+  useLayoutEffect(() => wearPrefs(prefs), [prefs])
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -152,6 +177,8 @@ function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
         </p>
       )}
 
+      <PriceAlerts />
+
       <main className="app-main" key={mode}>
         {live && !linked && tab !== 'settings' ? (
           <LiveGate />
@@ -178,18 +205,38 @@ function AppShell({ tab, coin }: { tab: Tab; coin?: string }) {
                 />
               ))}
             {tab === 'market' && (
-              <MarketTab key={coin} mode={mode} account={account} linked={coin} />
+              <MarketTab
+                key={address}
+                mode={mode}
+                account={account}
+                linked={address}
+              />
             )}
-            {tab === 'traders' && <TradersTab mode={mode} account={account} />}
+            {tab === 'traders' && (
+              <TradersTab mode={mode} account={account} linked={address} />
+            )}
             {tab === 'rules' && <RulesTab mode={mode} account={account} />}
           </>
         )}
         {tab === 'settings' && (
-          <SettingsTab mode={mode} rpcUrl={state.rpcUrl} />
+          <SettingsTab mode={mode} account={account} rpcUrl={state.rpcUrl} />
         )}
       </main>
+      <footer className="app-foot">
+        <Credit />
+        <nav aria-label="about koda">
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+            source code
+          </a>
+          <a href={NOTICE_URL} target="_blank" rel="noopener noreferrer">
+            make your own koda
+          </a>
+          <a href="#/privacy">privacy</a>
+          <a href="#/terms">terms</a>
+        </nav>
+      </footer>
       {tab !== 'autopilot' && (
-        <Toast key={`toast-${mode}`} latest={account.activity[0]} />
+        <Toast key={`toast-${mode}`} latest={latest} />
       )}
     </div>
   )

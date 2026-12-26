@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
-import { saveFollow } from '../engine/account'
 import { fetchBuyers, findPool } from '../live/scan'
 import type { Buyer } from '../live/scan'
 import { fetchMint } from '../live/services'
 import type { MintFacts } from '../live/services'
-import { getState, updateAccount } from '../state/store'
+import { getState } from '../state/store'
 import type { Account, Follow, Mode } from '../types/koda'
 import { formatSpan, formatUsd, shortAddress } from '../utils/format'
 import CopyDialog from './CopyDialog'
-import { newFollow } from './newFollow'
+import { newFollow, startCopying } from './newFollow'
 import WalletLook from './WalletLook'
 
 interface CoinFactsProps {
@@ -168,9 +167,7 @@ function CoinFacts({ mode, account, mint, pool }: CoinFactsProps) {
           follow={draft}
           isNew
           onClose={() => setDraft(null)}
-          onSave={(follow) =>
-            updateAccount(mode, (current) => saveFollow(current, follow))
-          }
+          onSave={(follow) => startCopying(mode, follow)}
         />
       )}
     </>

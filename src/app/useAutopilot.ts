@@ -26,6 +26,9 @@ export interface LiveStatus {
   instant: boolean
 }
 
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : 'unknown error'
+
 /** Missing in very old browsers and on pages without https. */
 const CAN_TAKE_TURNS = 'locks' in navigator
 
@@ -90,10 +93,13 @@ export function useAutopilot(mode: Mode, running: boolean): LiveStatus {
     let busy = false
     let nudged = false
     let fullAt = 0
+    /** After a problem, wallets rest for a while. Prices go on. */
+    let pausedUntil = 0
 
     const listener = listenTo(rpcUrl, wallets ? wallets.split(',') : [], () => {
       nudged = true
-      if (busy) return
+      // After a problem, a busy wallet must not make koda ask even more.
+      if (busy || Date.now() < pausedUntil) return
       clearTimeout(timer)
       timer = setTimeout(round, Math.max(0, fullAt + MIN_GAP_MS - Date.now()))
     })
@@ -103,38 +109,52 @@ export function useAutopilot(mode: Mode, running: boolean): LiveStatus {
       busy = true
       const instant = listener.ready()
       const every = instant ? CALM_ROUND_MS : ROUND_MS
-      const full = nudged || Date.now() - fullAt >= every
+      const full =
+        Date.now() >= pausedUntil && (nudged || Date.now() - fullAt >= every)
       try {
-        // Real buys need to know what is really in the wallet.
-        if (mode === 'live') await syncWallet()
+        // Real buys need to know what is really in the wallet. Without that,
+        // koda still looks at prices, so your targets keep working.
+        let problem: string | undefined
+        if (mode === 'live') {
+          await syncWallet().catch((error: unknown) => {
+            problem = messageOf(error)
+          })
+        }
         const state = getState()
+        const reads = full && !problem
         if (full) {
           nudged = false
           fullAt = Date.now()
         }
-        const news = full
+        const news = reads
           ? await gatherNews(state[mode], state.rpcUrl)
           : await gatherPrices(state[mode])
         if (stopped) return
         // The doorbell can ring before the transaction can be read.
         if (news.unread) nudged = true
+        if (full && (problem || news.tired)) pausedUntil = Date.now() + RETRY_MS
+        problem ??= news.problem
         const now = new Date().toISOString()
         const real =
           mode === 'live' ? { mostUsd: getBook().maxTradeUsd } : undefined
         updateAccount(mode, (account) => applyNews(account, news, now, real))
-        setStatus({ checkedAt: now, problem: null, elsewhere: false, instant })
+        setStatus((current) => ({
+          checkedAt: problem ? current.checkedAt : now,
+          // A round with only prices says nothing about the wallets.
+          problem: problem?.toLowerCase() ?? (full ? null : current.problem),
+          elsewhere: false,
+          instant,
+        }))
       } catch (error) {
         if (stopped) return
         wait = RETRY_MS
+        pausedUntil = Date.now() + RETRY_MS
         fullAt = 0
-        const detail = error instanceof Error ? error.message : 'unknown error'
-        setStatus((current) => ({
-          ...current,
-          problem: detail.toLowerCase(),
-        }))
+        const problem = messageOf(error).toLowerCase()
+        setStatus((current) => ({ ...current, problem }))
       }
       busy = false
-      if (nudged) wait = Math.min(wait, MIN_GAP_MS)
+      if (nudged && Date.now() >= pausedUntil) wait = Math.min(wait, MIN_GAP_MS)
       timer = setTimeout(round, wait)
     }
 

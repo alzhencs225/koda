@@ -23,6 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 
+# Claude Code settings that belong to one computer
+.claude/settings.local.json
+
 # koda bot: settings with secrets, and saved accounts
 .env*
 koda-backup*.json

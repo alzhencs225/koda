@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { eraseVault, unlockVault, vaultMode } from '../state/vault'
 import { cleanUsername, readWords } from '../state/words'
+import Credit from './Credit'
 import Wordmark from './Wordmark'
 
 const FREE_TRIES = 5
@@ -54,8 +55,14 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
   }
 
   async function handleErase() {
-    await eraseVault()
-    location.reload()
+    try {
+      await eraseVault()
+      location.reload()
+    } catch {
+      setError(
+        'this browser did not let koda erase its data. clear the data of this website in your browser settings.',
+      )
+    }
   }
 
   return (
@@ -131,6 +138,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
           </button>
         </div>
       )}
+      <Credit />
     </main>
   )
 }

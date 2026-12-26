@@ -1,6 +1,6 @@
-import { checkRealBuy, NOT_ASKED, realHoldings } from '../engine/realPlan'
+import { checkRealBuy, NOT_ASKED, NOT_HELD, realHoldings } from '../engine/realPlan'
 import type { RealTrade } from '../engine/realPlan'
-import { changeTrade, refreshBook, updateBook } from '../state/realBook'
+import { changeTrade, getBook, refreshBook, updateBook } from '../state/realBook'
 import { getState } from '../state/store'
 import { tokenAccountOf } from './addresses'
 import { buildSwap, LAMPORTS, quoteBuy, quoteSell, readFill } from './realTrade'
@@ -20,8 +20,13 @@ import { addressOf, askWallet, Declined, getConnection } from './wallet'
 export const KEEP_LAMPORTS = 0.01 * LAMPORTS
 const CHECK_MS = 3_000
 const CHECKS = 25
+const QUICK_CHECKS = 3
 /** After this long without an answer, a trade counts as unsure. */
-const LOST_MS = 3 * 60_000
+export const LOST_MS = 3 * 60_000
+/** A signed trade is only valid for about a minute. */
+const EXPIRED_MS = 5 * 60_000
+/** Every connection still knows trades this young, so "never seen" is true. */
+const REMEMBERED_MS = 60 * 60_000
 const LOCK = 'koda-real'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -98,13 +103,16 @@ async function run(
 }
 
 /** Waits for Solana, then writes down what really moved. */
-async function finish(trade: RealTrade): Promise<void> {
+async function finish(trade: RealTrade, checks = CHECKS): Promise<void> {
   const { rpcUrl } = getState()
   const { id, signature, wallet, mint } = trade
   if (!signature) return
-  for (let i = 0; i < CHECKS; i += 1) {
+  let neverSeen = false
+  for (let i = 0; i < checks; i += 1) {
+    if (i > 0) await wait(CHECK_MS)
     try {
       const status = await fetchStatus(rpcUrl, signature)
+      neverSeen = status === null
       if (status?.err) {
         await changeTrade(id, {
           status: 'failed',
@@ -122,8 +130,17 @@ async function finish(trade: RealTrade): Promise<void> {
       }
     } catch {
       // The connection is busy. Look again in a moment.
+      neverSeen = false
     }
-    await wait(CHECK_MS)
+  }
+  // Without this, a sale that got lost would keep you from selling again.
+  const age = Date.now() - new Date(trade.at).getTime()
+  if (neverSeen && age > EXPIRED_MS && age < REMEMBERED_MS) {
+    await changeTrade(id, {
+      status: 'failed',
+      note: 'it never reached solana, so nothing was spent',
+    })
+    return
   }
   await changeTrade(id, {
     status: 'unsure',
@@ -182,7 +199,7 @@ export function sellReal(buy: RealTrade) {
         const account = await tokenAccountOf(wallet, mint, facts.tokenProgram)
         const inWallet = await fetchHeld(rpcUrl, account)
         if (inWallet === 0n) {
-          throw new Error('this coin is no longer in your wallet')
+          throw new Error(NOT_HELD)
         }
         const amount = inWallet < BigInt(coins) ? String(inWallet) : coins
         const quote = await quoteSell(mint, amount)
@@ -193,14 +210,22 @@ export function sellReal(buy: RealTrade) {
 }
 
 /** Looks up trades that were cut off, for example by closing the page. */
-export function recheck(id?: string) {
+export async function recheck(id?: string): Promise<void> {
+  const isOpen = (trade: RealTrade) =>
+    ['asking', 'sent', 'unsure'].includes(trade.status)
+  // Leaves the way free for a new trade when there is nothing to look up.
+  if (!getBook().trades.some(isOpen)) return
   return alone(async () => {
     const now = Date.now()
     for (const trade of (await refreshBook()).trades) {
-      const old = now - new Date(trade.at).getTime() > LOST_MS
-      if (id ? trade.id !== id : trade.status === 'unsure') continue
-      if (!['asking', 'sent', 'unsure'].includes(trade.status)) continue
-      if (trade.signature) await finish(trade)
+      const age = now - new Date(trade.at).getTime()
+      const old = age > LOST_MS
+      const tooOld = trade.status === 'unsure' && age > REMEMBERED_MS
+      if (id ? trade.id !== id : tooOld) continue
+      if (!isOpen(trade)) continue
+      if (trade.signature) {
+        await finish(trade, trade.status === 'unsure' ? QUICK_CHECKS : CHECKS)
+      }
       else if (trade.status === 'asking' && old) {
         await changeTrade(trade.id, {
           status: 'unsure',

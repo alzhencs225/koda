@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
+/** You asked for less movement, here in koda or on your computer. */
 export const prefersCalm = () =>
+  document.documentElement.dataset.motion === 'off' ||
   matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Glides from the last number to the new one. */

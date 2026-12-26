@@ -1,3 +1,4 @@
+import { DEAD_LIQUIDITY_USD } from '../engine/account'
 import type { Coin } from '../types/koda'
 import { cleanAmount, cleanText } from '../utils/clean'
 import { isSolanaAddress } from '../utils/validation'
@@ -15,6 +16,9 @@ export const POOLS_URL = 'https://api.dexscreener.com/token-pairs/v1/solana'
 const SEARCH_URL = 'https://api.dexscreener.com/latest/dex/search'
 const MAX_COINS_PER_REQUEST = 30
 const TIMEOUT_MS = 12_000
+export const TOO_BUSY = 'too many requests'
+/** The longest reason from a service that koda repeats, in letters. */
+const MAX_REASON = 120
 
 export async function getJson(
   url: string,
@@ -29,9 +33,34 @@ export async function getJson(
     redirect: 'error',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
-  if (response.status === 429) throw new Error('too many requests')
+  if (response.status === 429) throw new Error(TOO_BUSY)
   if (!response.ok) throw new Error(`the service answered ${response.status}`)
-  return response.json()
+  return JSON.parse(await readText(response))
+}
+
+/** Far more than any real answer. Without a limit, one could fill the memory. */
+const MAX_ANSWER_BYTES = 10_000_000
+
+/** The text of an answer. Stops reading when it goes on and on. */
+export async function readText(
+  response: Response,
+  most = MAX_ANSWER_BYTES,
+): Promise<string> {
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = ''
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    size += value.length
+    if (size > most) {
+      await reader.cancel().catch(() => {})
+      throw new Error('the answer was far too long')
+    }
+    text += decoder.decode(value, { stream: true })
+  }
 }
 
 async function rpc<T>(
@@ -43,9 +72,11 @@ async function rpc<T>(
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  })) as { result?: T; error?: { message?: string } }
-  if (answer.error || answer.result === undefined) {
-    throw new Error(answer.error?.message ?? 'the answer was empty')
+  })) as { result?: T; error?: { message?: unknown } | null } | null
+  if (answer?.error || answer?.result === undefined) {
+    // The service wrote this text, and koda may show it to you.
+    const reason = cleanText(answer?.error?.message, MAX_REASON)
+    throw new Error(reason || 'the answer was empty')
   }
   return answer.result
 }
@@ -106,6 +137,10 @@ export async function fetchLamports(
     wallet,
     { commitment: 'confirmed' },
   ])
+  // Anything else would slip past the check that you have enough.
+  if (!Number.isSafeInteger(answer?.value) || answer.value < 0) {
+    throw new Error('the balance was unclear')
+  }
   return answer.value
 }
 
@@ -189,6 +224,9 @@ export function readMint(answer: MintAnswer | null): MintFacts | null {
     return null
   }
   if (type !== 'mint' || info?.decimals === undefined) return null
+  // Solana keeps this in one byte. Prices are worked out with it.
+  const { decimals } = info
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 255) return null
   const traps = (info.extensions ?? []).flatMap(({ extension, state }) => {
     if (extension === 'permanentDelegate' && state?.delegate) {
       return 'the maker can take your coins'
@@ -215,7 +253,7 @@ export function readMint(answer: MintAnswer | null): MintFacts | null {
     return []
   })
   return {
-    decimals: info.decimals,
+    decimals,
     tokenProgram,
     canMint: Boolean(info.mintAuthority),
     canFreeze: Boolean(info.freezeAuthority),
@@ -283,9 +321,13 @@ export function readQuotes(pairs: Pair[]): Record<string, CoinQuote> {
   return quotes
 }
 
-/** Coins without a known price are left out of the answer. */
+/**
+ * Coins without a known price are left out of the answer. With "strict" it
+ * fails instead when a price could not be checked, for real money.
+ */
 export async function fetchQuotes(
   mints: string[],
+  strict = false,
 ): Promise<Record<string, CoinQuote>> {
   const quotes: Record<string, CoinQuote> = {}
   for (let i = 0; i < mints.length; i += MAX_COINS_PER_REQUEST) {
@@ -295,15 +337,23 @@ export async function fetchQuotes(
   }
 
   // The group answer has one pool per coin, and it can be an abandoned launch
-  // pool with a wrong price. Those have no liquidity, so check all the pools.
+  // pool with a wrong price. Those have next to no liquidity, so check all of
+  // the pools before anything is sold for that price.
   const unsure = Object.keys(quotes).filter(
-    (mint) => quotes[mint].liquidityUsd === null,
+    (mint) => (quotes[mint].liquidityUsd ?? 0) < DEAD_LIQUIDITY_USD,
   )
   await Promise.all(
     unsure.map(async (mint) => {
-      const pairs = await getJson(`${POOLS_URL}/${mint}`)
-      if (!Array.isArray(pairs)) return
-      quotes[mint] = readQuotes(pairs)[mint] ?? quotes[mint]
+      try {
+        const pairs = await getJson(`${POOLS_URL}/${mint}`)
+        if (!Array.isArray(pairs)) return
+        quotes[mint] = readQuotes(pairs)[mint] ?? quotes[mint]
+      } catch (error) {
+        if (strict) throw error
+        // No price is better than a wrong one. The other coins still have
+        // theirs, so one dead coin never stops the targets of the rest.
+        delete quotes[mint]
+      }
     }),
   )
   return quotes

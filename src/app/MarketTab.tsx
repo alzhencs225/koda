@@ -35,7 +35,7 @@ function toRow(account: Account, id: string, quote: CoinQuote): Row {
   const trail = known?.trail ?? []
   return {
     id,
-    quote: known ?? quote,
+    quote,
     trail,
     changePct:
       trail.length > 1 ? (trail[trail.length - 1] / trail[0] - 1) * 100 : null,

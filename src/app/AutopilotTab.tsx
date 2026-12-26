@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import ConfirmDialog from '../components/ConfirmDialog'
 import {
+  finishedTrades,
+  gapOf,
   openPositions,
-  resultOf,
   saleValue,
-  STARTING_CASH_USD,
+  startOf,
   totalValue,
 } from '../engine/account'
 import { ordersOf } from '../engine/orders'
+import { ownRounds } from '../engine/replay'
 import { updateAccount } from '../state/store'
 import { fetchQuotes } from '../live/services'
 import type { Account, ActivityItem, Mode, Position } from '../types/koda'
@@ -23,7 +25,9 @@ import BuyDialog from './BuyDialog'
 import type { PickedCoin } from './BuyDialog'
 import { describeStatus } from './describeStatus'
 import Insights from './Insights'
+import Numbers from './Numbers'
 import Orders from './Orders'
+import PlanTest from './PlanTest'
 import { NO_PRICE, sellNow } from './sellNow'
 import Trades from './Trades'
 import type { LiveStatus } from './useAutopilot'
@@ -50,21 +54,22 @@ function AutopilotTab({
     (sum, position) => sum + saleValue(account, position),
     0,
   )
-  const results = account.positions.flatMap((item) => resultOf(item) ?? [])
+  const results = finishedTrades(account.positions).map((item) => item.resultUsd)
   const wins = results.filter((result) => result > 0).length
   const average =
     results.reduce((sum, result) => sum + result, 0) / (results.length || 1)
 
   const value = totalValue(account)
   const shownValue = useGlide(value)
-  const change = value - STARTING_CASH_USD
+  const start = startOf(account)
+  const change = value - start
 
   async function handleBuySkipped({ coinId }: ActivityItem) {
     if (!coinId) return
     setSellError(null)
     try {
-      const quote =
-        account.coins[coinId] ?? (await fetchQuotes([coinId]))[coinId]
+      // A price that koda still remembers can be hours old.
+      const quote = (await fetchQuotes([coinId]))[coinId]
       if (!quote) throw new Error('no price')
       setBuying({ id: coinId, quote })
     } catch {
@@ -74,7 +79,14 @@ function AutopilotTab({
 
   function handleSell(positions: Position[]) {
     setSellError(null)
-    sellNow(positions).catch(() => setSellError(NO_PRICE))
+    sellNow(positions)
+      .then((left) => {
+        if (left === 0) return
+        setSellError(
+          `${left} ${left === 1 ? 'trade has' : 'trades have'} no price right now and ${left === 1 ? 'stays' : 'stay'} open. the rest is sold.`,
+        )
+      })
+      .catch(() => setSellError(NO_PRICE))
   }
 
   return (
@@ -90,7 +102,7 @@ function AutopilotTab({
             <p>
               <span className={toneOf(change)}>
                 {formatSignedUsd(change)} (
-                {formatSignedPercent((change / STARTING_CASH_USD) * 100)})
+                {formatSignedPercent((change / start) * 100)})
               </span>{' '}
               since you started
             </p>
@@ -116,7 +128,7 @@ function AutopilotTab({
           )}
         </div>
 
-        <ValueChart points={account.history} start={STARTING_CASH_USD} />
+        <ValueChart points={account.history} start={start} />
 
         <dl className="stats">
           <div>
@@ -163,7 +175,13 @@ function AutopilotTab({
         <ActivityList items={account.activity} onBuy={handleBuySkipped} />
       </div>
 
+      <Numbers account={account} />
       <Insights account={account} />
+      {results.length > 0 && (
+        <section className="panel" aria-label="selling plans">
+          <PlanTest yours rounds={ownRounds(account.positions, gapOf(account))} />
+        </section>
+      )}
 
       {buying && (
         <BuyDialog

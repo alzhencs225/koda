@@ -26,14 +26,29 @@ export interface Follow {
   trailPct?: number
   /** Practice only: sell half at the take profit, and let the rest run. */
   sellHalf?: boolean
+  /** Practice only: sell the other half too at this gain. Missing means never. */
+  restProfitPct?: number
   /** Sell after this many minutes. Missing or 0 means never. */
   maxMinutes?: number
+  /** Once it was up this much, never let it become a loss. */
+  breakEvenPct?: number
+  /** At most this many of their buys in 24 hours. Missing or 0 means all. */
+  maxDayBuys?: number
+  /** Stop buying with them once they cost you this much. Missing means never. */
+  maxLossUsd?: number
 }
 
 export interface AmountRule {
   on: boolean
   /** Dollars, percent or a count, depending on the rule. */
   amount: number
+}
+
+/** The hours of the day koda may buy in, on your own clock, from 0 to 23. */
+export interface HoursRule {
+  on: boolean
+  from: number
+  to: number
 }
 
 /** Which buys to copy and which to skip. Rules never block a sell. */
@@ -52,6 +67,17 @@ export interface TradeRules {
   lossStreak: AmountRule
   /** Minutes to wait before buying a coin again. */
   cooldown: AmountRule
+  /** The most trades open at the same time. */
+  maxTrades: AmountRule
+  /** The most dollars in one coin, over all of your trades in it. */
+  maxPerCoin: AmountRule
+  /** Dollars that copies never touch. */
+  keepCash: AmountRule
+  /** The most copies in 24 hours, over all traders. */
+  maxDayBuys: AmountRule
+  /** Stop buying for a while after a good day, in dollars made. */
+  dayGain: AmountRule
+  hours: HoursRule
   skipRebuys: boolean
   /** Skip coins whose maker can freeze, create or take them. */
   skipUnsafe: boolean
@@ -59,11 +85,13 @@ export interface TradeRules {
 
 export type AmountRuleKey = Exclude<
   keyof TradeRules,
-  'skipRebuys' | 'skipUnsafe'
+  'skipRebuys' | 'skipUnsafe' | 'hours'
 >
 
 /** The facts about a trader's buy that rules look at. Null means unknown. */
 export interface BuyFacts {
+  /** What the coin cost at that moment. Older ones do not have it. */
+  priceUsd?: number
   liquidityUsd: number | null
   marketCapUsd: number | null
   traderBuyUsd: number
@@ -123,7 +151,10 @@ export interface Position {
   stopLossPct?: number
   trailPct?: number
   sellHalf?: boolean
+  /** Practice only: sell the other half too at this gain. Missing means never. */
+  restProfitPct?: number
   maxMinutes?: number
+  breakEvenPct?: number
   /** The best price since you bought, for the trailing stop. */
   highPriceUsd?: number
   /** Half was sold at the take profit. The rest never becomes a loss on purpose. */
@@ -134,6 +165,13 @@ export interface Position {
   note?: string
 }
 
+/** A set of rules you saved under your own name. */
+export interface RuleSet {
+  name: string
+  rules: TradeRules
+  neverBuy: string[]
+}
+
 /** A coin you keep an eye on. */
 export interface WatchedCoin {
   id: string
@@ -141,6 +179,10 @@ export interface WatchedCoin {
   /** The price when you added it. */
   fromUsd: number
   since: string
+  /** Tell me once when the price is here or higher. */
+  aboveUsd?: number
+  /** Tell me once when the price is here or lower. */
+  belowUsd?: number
 }
 
 export interface ValuePoint {
@@ -154,7 +196,10 @@ export interface Targets {
   stopLossPct: number
   trailPct?: number
   sellHalf?: boolean
+  /** Practice only: sell the other half too at this gain. Missing means never. */
+  restProfitPct?: number
   maxMinutes?: number
+  breakEvenPct?: number
 }
 
 /** Buys a coin once its price fell to a level you chose. */
@@ -173,6 +218,10 @@ export interface Order {
 export interface Account {
   autopilot: boolean
   cashUsd: number
+  /** Practice only: the pretend money you started with. Missing means $1,000. */
+  startUsd?: number
+  /** Practice only: how much worse your price is than theirs, in percent. */
+  gapPct?: number
   follows: Follow[]
   rules: TradeRules
   /** Coins to never buy, by name or address, in lowercase. */
@@ -204,6 +253,8 @@ export interface AppState {
   rpcUrl: string
   /** Shared by practice and live. Missing when there never was one. */
   watching?: WatchedCoin[]
+  /** Your own rule sets, for both modes. Missing when there never was one. */
+  ruleSets?: RuleSet[]
   practice: Account
   live: Account
 }

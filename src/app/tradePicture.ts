@@ -1,5 +1,6 @@
 import { resultOf, saleValue } from '../engine/account'
 import type { Account, Position } from '../types/koda'
+import { MAKER, MAKER_URL } from '../utils/credit'
 import { download } from '../utils/download'
 import {
   formatPrice,
@@ -109,6 +110,16 @@ export async function saveTradePicture(position: Position, account?: Account) {
   ctx.fillStyle = color('moon')
   ctx.fillRect(EDGE, 582, 6, 34)
   write('practice trade, pretend money', EDGE + 22, 609, 28, color('moon'))
+
+  // Who made koda. NOTICE.md asks to keep it.
+  const credit = `made with koda, by ${MAKER}`
+  const where = `${MAKER_URL.replace('https://', '')}/koda`
+  ctx.textAlign = 'right'
+  ctx.fillStyle = mist
+  ctx.font = `500 22px ${family}`
+  ctx.fillText(credit, WIDTH - EDGE, 582)
+  ctx.fillText(where, WIDTH - EDGE, 612)
+  ctx.textAlign = 'left'
 
   const picture = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png'),

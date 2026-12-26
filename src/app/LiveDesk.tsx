@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Dialog from '../components/Dialog'
 import { saleValue } from '../engine/account'
-import { realHoldings, spentToday } from '../engine/realPlan'
+import { realHoldings, spentToday, tradesToShow } from '../engine/realPlan'
 import type { RealTrade } from '../engine/realPlan'
 import { LAMPORTS } from '../live/realTrade'
 import { recheck, sellReal } from '../live/runReal'
@@ -14,11 +14,13 @@ import {
   formatUsd,
   toneOf,
 } from '../utils/format'
+import { download } from '../utils/download'
 import { isSignature } from '../utils/validation'
 import ActivityList from './ActivityList'
 import BuyDialog from './BuyDialog'
 import type { PickedCoin } from './BuyDialog'
 import { describeStatus } from './describeStatus'
+import { realToCsv } from './finished'
 import RealSetup from './RealSetup'
 import type { LiveStatus } from './useAutopilot'
 import type { WalletBalance } from './useBalance'
@@ -188,7 +190,7 @@ function LiveDesk({ account, real, wallet, status }: LiveDeskProps) {
           </p>
         ) : (
           <ul className="rows real-list" aria-live="polite">
-            {book.trades.slice(0, SHOWN).map((trade) => {
+            {tradesToShow(book, SHOWN).map((trade) => {
               const result = resultOf(trade)
               const worth = holdings.has(trade.id) ? worthOf(trade) : null
               return (
@@ -236,7 +238,7 @@ function LiveDesk({ account, real, wallet, status }: LiveDeskProps) {
                     </button>
                   )}
                   {trade.status === 'unsure' &&
-                    (trade.signature ? (
+                    trade.signature && (
                       <button
                         type="button"
                         disabled={busy}
@@ -244,25 +246,38 @@ function LiveDesk({ account, real, wallet, status }: LiveDeskProps) {
                       >
                         check again
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handle(async () =>
-                            changeTrade(trade.id, {
-                              status: 'failed',
-                              note: 'you checked your wallet',
-                            }),
-                          )
-                        }
-                      >
-                        it did not go through
-                      </button>
-                    ))}
+                    )}
+                  {trade.status === 'unsure' && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        handle(async () =>
+                          changeTrade(trade.id, {
+                            status: 'failed',
+                            note: 'you checked your wallet',
+                          }),
+                        )
+                      }
+                    >
+                      it did not go through
+                    </button>
+                  )}
                 </li>
               )
             })}
           </ul>
+        )}
+        {book.trades.length > 0 && (
+          <button
+            type="button"
+            className="small-button"
+            onClick={() =>
+              download('koda-real-trades.csv', realToCsv(book.trades), 'text/csv')
+            }
+          >
+            save as a spreadsheet
+          </button>
         )}
       </section>
 

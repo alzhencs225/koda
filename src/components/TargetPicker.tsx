@@ -37,33 +37,54 @@ function TargetPicker({
   const [time, setTime] = useState(show(start.maxMinutes ?? 0))
   const trailPct = read(trail, MAX_LOSS)
   const maxMinutes = read(time, MAX_MINUTES)
+  const [safe, setSafe] = useState(show(start.breakEvenPct ?? 0))
+  const breakEvenPct = read(safe, MAX_PROFIT)
+  const [rest, setRest] = useState(show(start.restProfitPct ?? 0))
+  const asksHalf = !wholeOnly && takeProfitPct !== 0
+  const restProblem =
+    asksHalf && sellHalf && !isRestOk(read(rest, MAX_PROFIT), takeProfitPct)
 
   function change(next: {
     profit?: string
     loss?: string
     trail?: string
     time?: string
+    safe?: string
+    rest?: string
     half?: boolean
   }) {
-    const typed = { profit, loss, trail, time, half: sellHalf, ...next }
+    const typed = { profit, loss, trail, time, safe, rest, half: sellHalf, ...next }
     setProfit(typed.profit)
     setLoss(typed.loss)
     setTrail(typed.trail)
     setTime(typed.time)
+    setSafe(typed.safe)
+    setRest(typed.rest)
     setSellHalf(typed.half)
     const up = read(typed.profit, MAX_PROFIT)
     const down = read(typed.loss, MAX_LOSS)
     const behind = read(typed.trail, MAX_LOSS)
     const minutes = read(typed.time, MAX_MINUTES)
+    const even = read(typed.safe, MAX_PROFIT)
+    const halves = typed.half && !wholeOnly && up !== 0
+    const second = halves ? read(typed.rest, MAX_PROFIT) : 0
     onChange(
-      up === null || down === null || behind === null || minutes === null
+      up === null ||
+        down === null ||
+        behind === null ||
+        minutes === null ||
+        even === null ||
+        second === null ||
+        !isRestOk(second, up)
         ? null
         : {
             takeProfitPct: up,
             stopLossPct: down,
             trailPct: behind,
             maxMinutes: minutes,
+            breakEvenPct: even,
             sellHalf: typed.half && !wholeOnly,
+            restProfitPct: second,
           },
     )
   }
@@ -140,6 +161,22 @@ function TargetPicker({
           </span>
         </label>
         <label>
+          never let it become a loss once it was up
+          <span className="chip-input">
+            <span aria-hidden="true">+</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="off"
+              aria-label="protect a gain from this percent, empty for off"
+              aria-invalid={breakEvenPct === null}
+              value={safe}
+              onChange={(event) => change({ safe: event.target.value })}
+            />
+            <span aria-hidden="true">%</span>
+          </span>
+        </label>
+        <label>
           sell after this many minutes
           <span className="chip-input">
             <input
@@ -154,7 +191,7 @@ function TargetPicker({
           </span>
         </label>
       </div>
-      {!wholeOnly && takeProfitPct !== 0 && (
+      {asksHalf && (
         <label className="agree-line">
           <input
             type="checkbox"
@@ -167,7 +204,35 @@ function TargetPicker({
           </span>
         </label>
       )}
-      {[takeProfitPct, stopLossPct, trailPct, maxMinutes].includes(null) && (
+      {asksHalf && sellHalf && (
+        <div className="target-inputs">
+          <label>
+            sell the rest at
+            <span className="chip-input">
+              <span aria-hidden="true">+</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="off"
+                aria-label="sell the rest at this percent, empty for off"
+                aria-invalid={restProblem}
+                value={rest}
+                onChange={(event) => change({ rest: event.target.value })}
+              />
+              <span aria-hidden="true">%</span>
+            </span>
+          </label>
+        </div>
+      )}
+      {restProblem && (
+        <p className="error" role="alert">
+          the rest has to be sold higher than the first half, up to 10,000%, or
+          empty for off.
+        </p>
+      )}
+      {[takeProfitPct, stopLossPct, trailPct, breakEvenPct, maxMinutes].includes(
+        null,
+      ) && (
         <p className="error" role="alert">
           {takeProfitPct === null
             ? 'take profit goes from 1% to 10,000%, or empty for off.'
@@ -175,12 +240,18 @@ function TargetPicker({
               ? 'stop loss goes from 1% to 99%, or empty for off.'
               : trailPct === null
                 ? 'a fall goes from 1% to 99%, or empty for off.'
-                : 'a time limit goes from 1 to 10,080 minutes, or empty for off.'}
+                : breakEvenPct === null
+                  ? 'a gain to protect goes from 1% to 10,000%, or empty for off.'
+                  : 'a time limit goes from 1 to 10,080 minutes, or empty for off.'}
         </p>
       )}
     </>
   )
 }
+
+/** The second half has to wait for a better price than the first. */
+const isRestOk = (rest: number | null, first: number | null) =>
+  rest === 0 || (rest !== null && first !== null && rest > first)
 
 const show = (percent: number) => (percent === 0 ? '' : String(percent))
 

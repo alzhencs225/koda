@@ -18,10 +18,13 @@ export function cleanAmount(value: unknown): number | null {
   return number === null || number < 0 ? null : number
 }
 
+/** Nothing real is this big. Math with more can end in "not a number". */
+export const MAX_NUMBER = 1e21
+
 /** Any normal number, also when it came as text. Null for the rest. */
 export function cleanNumber(value: unknown): number | null {
   if (typeof value === 'string' && value.trim() !== '') value = Number(value)
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
+  return typeof value === 'number' && Math.abs(value) <= MAX_NUMBER ? value : null
 }
 
 /** A moment in time that every browser can read, or null. */

@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Dialog from '../components/Dialog'
+import { AWAY_CHOICES, getAway, lockNow, setAway } from '../state/awayLock'
 import {
   exportVault,
   flushVault,
@@ -35,6 +36,8 @@ function LockSettings() {
   const [asking, setAsking] = useState<'account' | 'password' | null>(null)
   const [found, setFound] = useState<Record<string, string> | null>(null)
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null)
+  const [away, setAwayShown] = useState(getAway)
+  const awayId = useId()
   const file = useRef<HTMLInputElement>(null)
 
   /** Does the work, then says how it went. */
@@ -103,7 +106,7 @@ function LockSettings() {
             <button
               type="button"
               className="primary"
-              onClick={() => location.reload()}
+              onClick={() => void lockNow()}
             >
               sign out
             </button>
@@ -151,6 +154,32 @@ function LockSettings() {
         <p className={note.bad ? 'error' : 'fine'} role="status">
           {note.text}
         </p>
+      )}
+      {mode !== 'device' && (
+        <>
+          <p id={awayId}>lock koda when nobody touches it for a while.</p>
+          <div className="chips small" role="group" aria-labelledby={awayId}>
+            {AWAY_CHOICES.map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                aria-pressed={away === minutes}
+                onClick={() => {
+                  setAway(minutes)
+                  setAwayShown(minutes)
+                }}
+              >
+                {minutes === 0 ? 'never' : `${minutes} minutes`}
+              </button>
+            ))}
+          </div>
+          {away > 0 && (
+            <p className="fine">
+              autopilot stops while koda is locked, so it cannot sell for you
+              then.
+            </p>
+          )}
+        </>
       )}
       <p className="fine">
         koda has no server, so an account does not follow you around by itself.

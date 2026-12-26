@@ -7,6 +7,7 @@ import {
   formatSignedUsd,
   formatUsd,
 } from '../utils/format'
+import type { PriceHit } from '../engine/watchlist'
 import type { ScannedCoin } from '../live/scan'
 import type { MakeLink } from './links'
 
@@ -15,6 +16,8 @@ import type { MakeLink } from './links'
 /** Discord allows 2,000 letters in a message, Telegram a bit more. */
 const MAX_LENGTH = 1_900
 const TIMEOUT_MS = 12_000
+/** Both services ask for a short rest when they get many messages. */
+const RETRY_MS = 3_000
 
 export interface Channels {
   discordWebhook?: string
@@ -69,6 +72,9 @@ export function describeCoin(coin: ScannedCoin, link: MakeLink): string {
     .join(', ')
 }
 
+export const describeHit = (hit: PriceHit, link: MakeLink): string =>
+  `price alert: ${hit.symbol} ${hit.side === 'above' ? 'rose' : 'fell'} to ${formatPrice(hit.priceUsd)}\n   open it in koda: ${link(`market/${hit.id}`)}`
+
 /** Joins lines into as few messages as possible. */
 export function toMessages(lines: string[]): string[] {
   const messages: string[] = []
@@ -84,18 +90,32 @@ export function toMessages(lines: string[]): string[] {
   return messages
 }
 
-async function post(name: string, url: string, body: object): Promise<void> {
+/** Too many messages, or a hiccup over there. The message did not arrive. */
+const isTemporary = (status: number) => status === 429 || status >= 500
+
+async function post(
+  name: string,
+  url: string,
+  body: object,
+  tries = 2,
+): Promise<void> {
   let response: Response
   try {
     response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      // Your alerts go to the address you gave, and nowhere else.
+      redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
     // The original error can contain the address, which is a secret.
     throw new Error(`${name} could not be reached`)
+  }
+  if (tries > 1 && isTemporary(response.status)) {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS))
+    return post(name, url, body, tries - 1)
   }
   if (!response.ok) throw new Error(`${name} answered ${response.status}`)
 }

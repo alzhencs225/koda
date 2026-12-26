@@ -134,3 +134,53 @@ it('listens only to your own chat', () => {
     ownMessages([from(5, 'mine'), from(6, 'stranger'), from(5), { update_id: 2 }], '5'),
   ).toEqual(['mine'])
 })
+
+it('sets, lists and drops price alerts', async () => {
+  let state = createDefaultState()
+  const write = async (text: string) => {
+    const { practice, watching, text: reply } = await answer(state, text, NOW)
+    state = { ...state, practice, ...(watching && { watching }) }
+    return reply
+  }
+  expect(await write('/alerts')).toContain('no price alerts')
+  expect(await write(`/alert ${WALLET} +50%`)).toContain('no price')
+
+  quotes.list = { [WALLET]: quote('bonk', 2) }
+  for (const bad of ['', ` ${WALLET}`, ` ${WALLET} -100%`, ` ${WALLET} 5% 6%`, ` ${WALLET} x`, ' bonk 5%']) {
+    expect(await write(`/alert${bad}`)).toContain('try /alert')
+  }
+  expect(state.watching).toBeUndefined()
+
+  expect(await write(`/alert ${WALLET} +50% -20%`)).toContain('above $3.00 or below $1.60')
+  expect(state.watching).toMatchObject([{ id: WALLET, aboveUsd: 3, belowUsd: 1.6 }])
+  // The name is enough once it is on the list, and a new alert replaces the old.
+  expect(await write('/alert BONK -50%')).toContain('below $1.00')
+  expect(await write('/alerts')).toBe('bonk: below $1.00')
+  expect(await write('/alert bonk off')).toContain('no more alerts')
+  expect(await write('/alert bonk off')).toContain('there was no alert')
+  expect(state.watching).toHaveLength(1)
+  expect(state.practice).toEqual(createDefaultState().practice)
+})
+
+it('looks back at the coins your rules skipped', async () => {
+  const state = createDefaultState()
+  expect((await say(state, '/skips')).reply).toContain('no skipped coins')
+  const skipped = (coinId: string) => ({
+    id: coinId,
+    at: NOW,
+    outcome: 'skipped' as const,
+    traderName: 'anna',
+    symbol: coinId,
+    amountUsd: 0,
+    coinId,
+    reasons: [{ topic: 'price ran away', text: 'too late' }],
+    facts: { ...quote('x', 1), traderBuyUsd: 5, chasePct: 50 },
+  })
+  const practice = { ...state.practice, activity: [skipped('b'), skipped('w')] }
+  const waiting = { ...state, practice }
+  expect((await say(waiting, '/skips')).reply).toContain('probably dead')
+  quotes.list = { b: quote('bonk', 2) }
+  const { reply } = await say(waiting, '/skips')
+  expect(reply).toContain('price ran away: +96%, 1 of 1 higher')
+  expect(reply).toContain('1 more without a price')
+})

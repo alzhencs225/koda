@@ -78,7 +78,11 @@ function LiveScan({ mode, account }: { mode: Mode; account: Account }) {
               key={id}
               type="button"
               aria-pressed={scan === id}
-              onClick={() => setScan(id)}
+              onClick={() => {
+                setScan(id)
+                // The other list may work fine.
+                setFailed(false)
+              }}
             >
               {label}
             </button>

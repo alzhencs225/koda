@@ -1,14 +1,21 @@
 import { checkCoinRules } from '../engine/rules'
 import { ordersOf } from '../engine/orders'
+import { alertCoins, ringAlerts } from '../engine/watchlist'
 import { openPositions } from '../engine/account'
 import { applyNews, gatherNews, gatherPrices } from '../live/liveRound'
 import { listenToAll } from '../live/listen'
 import type { Listener } from '../live/listen'
-import { PUBLIC_RPC_URL, SOLANA_RPC_URL } from '../live/services'
+import { fetchQuotes, PUBLIC_RPC_URL, SOLANA_RPC_URL } from '../live/services'
 import { scanCoins } from '../live/scan'
 import type { Account, AppState } from '../types/koda'
 import type { MakeLink } from './links'
-import { describeAgreement, describeActivity, describeCoin, newActivity } from './alerts'
+import {
+  describeActivity,
+  describeAgreement,
+  describeCoin,
+  describeHit,
+  newActivity,
+} from './alerts'
 
 // One step of the bot. scripts/bot.mjs repeats it and saves the result.
 
@@ -20,7 +27,7 @@ export {
 } from '../state/backup'
 export { sendAlert, toMessages } from './alerts'
 export { walletsOf } from '../engine/account'
-export { answer, readCommand, report } from './commands'
+export { answer, plans, readCommand, report } from './commands'
 export { readInbox } from './inbox'
 export { linkMaker } from './links'
 export { checkRpcUrl } from '../utils/validation'
@@ -33,6 +40,10 @@ export interface StepResult {
   lines: string[]
   /** A new transaction could not be read yet, so ask again soon. */
   unread: boolean
+  /** Some wallets could not be read. Prices and targets still worked. */
+  problem?: string
+  /** The service needs a rest before koda asks about wallets again. */
+  tired: boolean
 }
 
 interface StepOptions {
@@ -78,8 +89,20 @@ export async function botStep(
       const line = describeActivity(item, link, coinId)
       return coinId ? line + describeAgreement(practice, coinId) : line
     })
-  const unread = news.unread ?? false
-  return { state: { ...state, practice }, lines, unread }
+  const { unread = false, tired = false, problem } = news
+  return { state: { ...state, practice }, lines, unread, tired, problem }
+}
+
+/** True while a coin on your watchlist has a price alert. */
+export const hasAlerts = (state: AppState) => alertCoins(state).length > 0
+
+/** Tells you about the price alerts that were reached. Each one rings once. */
+export async function alertStep(
+  state: AppState,
+  link: MakeLink,
+): Promise<{ state: AppState; lines: string[] }> {
+  const found = ringAlerts(state, await fetchQuotes(alertCoins(state)))
+  return { state: found.state, lines: found.hits.map((hit) => describeHit(hit, link)) }
 }
 
 /** Coins that started moving since the last scan and pass your rules. */

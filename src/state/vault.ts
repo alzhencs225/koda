@@ -170,8 +170,14 @@ function start() {
   opened = true
   // Another tab saved something, or changed the lock.
   addEventListener('storage', (event) => {
-    if (event.key === HEAD || event.key === null) location.reload()
-    else if (event.key.startsWith(PREFIX)) refresh(event.key).catch(() => {})
+    const mine = event.key?.startsWith(PREFIX)
+    // Something disappears only when another tab erased everything. This tab
+    // still knows it all, and must not save it again.
+    const erased = mine && event.newValue === null
+    if (event.key === HEAD || event.key === null || erased) {
+      key = null
+      location.reload()
+    } else if (mine) refresh(event.key).catch(() => {})
   })
 }
 
@@ -358,6 +364,7 @@ export function readVaultFile(text: string): Record<string, string> | null {
 export async function importVault(file: Record<string, string>): Promise<void> {
   await saving
   // Stops this tab from saving over the new data.
+  const current = key
   key = null
   const before = Object.fromEntries(
     [...savedNames(), HEAD].flatMap((name) => {
@@ -375,12 +382,17 @@ export async function importVault(file: Record<string, string>): Promise<void> {
     replace(file)
   } catch (error) {
     replace(before)
+    // Nothing changed after all, so this tab goes on as before.
+    key = current
     throw error
   }
 }
 
-/** For a forgotten password. Nobody can bring the data back after this. */
+/** Nobody can bring the data back after this. Reload the page afterwards. */
 export async function eraseVault(): Promise<void> {
+  await saving
+  // Stops this tab from saving anything again.
+  key = null
   for (const name of [...savedNames(), HEAD]) localStorage.removeItem(name)
   await inBox<void>((keys) => keys.delete('device')).catch(() => {})
 }

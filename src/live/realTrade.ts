@@ -23,6 +23,10 @@ const MAX_TIP_LAMPORTS = 1_000_000
  */
 const MAX_BUY_GAP = 0.1
 const MAX_SELL_GAP = 0.25
+/** How far apart two prices of SOL may be before koda trusts neither. */
+const MAX_SOL_GAP = 0.05
+const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+const USDC_DECIMALS = 6
 
 interface JupiterQuote {
   outAmount?: string
@@ -98,7 +102,8 @@ export function checkPrice(
     side === 'buy'
       ? [sol(quote.amountIn), coins(quote.amountOut), MAX_BUY_GAP]
       : [coins(quote.amountIn), sol(quote.amountOut), MAX_SELL_GAP]
-  if (received < paid * (1 - gap)) {
+  // Asked this way around, a number that makes no sense is refused too.
+  if (!(received >= paid * (1 - gap))) {
     throw new Error('this price is much worse than the market price')
   }
 }
@@ -125,9 +130,34 @@ export async function fetchSolPrice(): Promise<number> {
   return price
 }
 
+/**
+ * The lower price would make you pay more sol, so the higher one counts. When
+ * the two are far apart, one of them is wrong and nobody can say which.
+ */
+export function agreeOnPrice(one: number, other: number): number {
+  const high = Math.max(one, other)
+  const low = Math.min(one, other)
+  if (!(low > 0) || !(high <= low * (1 + MAX_SOL_GAP))) {
+    throw new Error('two services do not agree on the price of sol')
+  }
+  return high
+}
+
+/**
+ * The price of sol turns your limit in dollars into sol. If one service said $1
+ * by mistake, $5 would become 5 sol. So for buys, two have to agree.
+ */
+async function fetchCheckedSolPrice(): Promise<number> {
+  const [market, swap] = await Promise.all([
+    fetchSolPrice(),
+    fetchQuote(SOL_MINT, USDC_MINT, String(LAMPORTS), BUY_SLIPPAGE_BPS),
+  ])
+  return agreeOnPrice(market, Number(swap.amountOut) / 10 ** USDC_DECIMALS)
+}
+
 /** What buying for this many dollars would give right now. */
 export async function quoteBuy(mint: string, usd: number): Promise<SwapQuote> {
-  const lamports = Math.round((usd / (await fetchSolPrice())) * LAMPORTS)
+  const lamports = Math.round((usd / (await fetchCheckedSolPrice())) * LAMPORTS)
   return fetchQuote(SOL_MINT, mint, String(lamports), BUY_SLIPPAGE_BPS)
 }
 
@@ -145,7 +175,7 @@ export async function buildSwap(
   { decimals, tokenProgram }: MintFacts,
 ): Promise<Uint8Array> {
   // Look these up again here, so nothing depends on an older answer.
-  const prices = await fetchQuotes([SOL_MINT, mint])
+  const prices = await fetchQuotes([SOL_MINT, mint], true)
   const solPrice = prices[SOL_MINT]?.priceUsd
   if (!solPrice) throw new Error('no price for sol right now')
   checkPrice(quote, side, decimals, prices[mint]?.priceUsd, solPrice)

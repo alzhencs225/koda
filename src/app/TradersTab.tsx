@@ -3,16 +3,19 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import Switch from '../components/Switch'
 import TraderFace from '../components/TraderFace'
 import {
+  finishedTrades,
+  hasLostEnough,
   openPositions,
   removeFollow,
-  resultOf,
   saveFollow,
 } from '../engine/account'
 import { updateAccount } from '../state/store'
 import type { Account, Follow, Mode } from '../types/koda'
 import { formatSignedUsd, toneOf } from '../utils/format'
 import CopyDialog from './CopyDialog'
+import { startCopying } from './newFollow'
 import Leaderboard from './Leaderboard'
+import LinkedTrader from './LinkedTrader'
 import TraderDialog from './TraderDialog'
 import { describeSize } from './describeSize'
 import { describeTargets } from './describeTargets'
@@ -22,21 +25,33 @@ import TraderPicker from './TraderPicker'
 interface TradersTabProps {
   mode: Mode
   account: Account
+  /** The wallet of a trader that a link asked for. */
+  linked?: string
 }
 
-function TradersTab({ mode, account }: TradersTabProps) {
+function TradersTab({ mode, account, linked }: TradersTabProps) {
   const [editing, setEditing] = useState<Follow | null>(null)
   const [viewingId, setViewingId] = useState<string | null>(null)
-  const viewing = account.follows.find((item) => item.id === viewingId)
+  // A link to someone you copy already opens your own page about them.
+  const viewing = account.follows.find(
+    (item) => item.id === (viewingId ?? linked),
+  )
   const [removing, setRemoving] = useState<Follow | null>(null)
 
+  function closeViewing() {
+    setViewingId(null)
+    // Without this, a reload would open the same trader again.
+    if (linked) location.hash = '#/app/traders'
+  }
+
   function record(follow: Follow) {
-    const results = account.positions
-      .filter((item) => item.followId === follow.id)
-      .flatMap((item) => resultOf(item) ?? [])
+    const results = finishedTrades(
+      account.positions.filter((item) => item.followId === follow.id),
+    ).map((item) => item.resultUsd)
     return {
       count: results.length,
       result: results.reduce((sum, result) => sum + result, 0),
+      isDone: hasLostEnough(account, follow),
     }
   }
 
@@ -59,7 +74,7 @@ function TradersTab({ mode, account }: TradersTabProps) {
         ) : (
           <ul className="rows">
             {account.follows.map((follow) => {
-              const { count, result } = record(follow)
+              const { count, result, isDone } = record(follow)
               return (
                 <li key={follow.id} className="follow">
                   <Switch
@@ -81,7 +96,10 @@ function TradersTab({ mode, account }: TradersTabProps) {
                       {follow.name}
                     </button>
                     <p>
-                      {!follow.active && 'paused, no new buys. '}
+                      {!follow.active
+                        ? 'paused, no new buys. '
+                        : isDone &&
+                          `no new buys, you lost $${follow.maxLossUsd} or more with them. `}
                       {describeSize(follow)},{' '}
                       {follow.exitMode === 'mirror'
                         ? 'sells when they sell'
@@ -131,14 +149,12 @@ function TradersTab({ mode, account }: TradersTabProps) {
         <TraderPicker
           mode={mode}
           follows={account.follows}
-          startsAutopilot={account.follows.length === 0}
         />
       </section>
 
       <TraderFinder
         mode={mode}
         follows={account.follows}
-        startsAutopilot={account.follows.length === 0}
       />
 
       <Leaderboard
@@ -152,7 +168,15 @@ function TradersTab({ mode, account }: TradersTabProps) {
           mode={mode}
           account={account}
           follow={viewing}
-          onClose={() => setViewingId(null)}
+          onClose={closeViewing}
+        />
+      )}
+      {linked && !viewing && (
+        <LinkedTrader
+          key={linked}
+          mode={mode}
+          wallet={linked}
+          onClose={closeViewing}
         />
       )}
       {editing && (
@@ -161,7 +185,12 @@ function TradersTab({ mode, account }: TradersTabProps) {
           follow={editing}
           isNew={account.follows.every((item) => item.id !== editing.id)}
           onClose={() => setEditing(null)}
-          onSave={(follow) => updateAccount(mode, (current) => saveFollow(current, follow))}
+          onSave={(follow) =>
+            // The leaderboard opens this window for someone new.
+            account.follows.some((item) => item.id === follow.id)
+              ? updateAccount(mode, (current) => saveFollow(current, follow))
+              : startCopying(mode, follow)
+          }
         />
       )}
       {removing && (

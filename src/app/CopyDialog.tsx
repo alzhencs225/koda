@@ -3,9 +3,11 @@ import type { FormEvent } from 'react'
 import AmountChips from '../components/AmountChips'
 import Dialog from '../components/Dialog'
 import TargetPicker from '../components/TargetPicker'
+import { useKoda } from '../state/store'
 import type { Follow, Mode, SizeMode } from '../types/koda'
 import { parseAmount } from '../utils/validation'
 import { describeSize } from './describeSize'
+import { sameSettings } from './newFollow'
 
 interface CopyDialogProps {
   mode: Mode
@@ -23,6 +25,10 @@ const SIZE_MODES: { mode: SizeMode; label: string }[] = [
 const SIZES = [25, 50, 100]
 const PERCENTS = [2, 5, 10]
 const MAX_SIZE_USD = 10_000
+/** 0 means every one of them. */
+const DAY_BUYS = [0, 1, 3, 5, 10, 25]
+/** In dollars. 0 means never. */
+const MOST_LOSS = [0, 25, 50, 100, 250]
 
 function CopyDialog({
   mode,
@@ -36,6 +42,12 @@ function CopyDialog({
   const [size, setSize] = useState(String(follow.sizeUsd))
   const [targetsOk, setTargetsOk] = useState(true)
   const [percent, setPercent] = useState(String(follow.sizePct))
+  /** Whose settings are filled in, when you took them from someone. */
+  const [source, setSource] = useState<Follow | null>(null)
+  const [taken, setTaken] = useState(0)
+  const others = useKoda().state[mode].follows.filter(
+    (item) => item.id !== follow.id,
+  )
   const id = useId()
 
   const usesUsd = draft.sizeMode !== 'balance'
@@ -46,6 +58,16 @@ function CopyDialog({
     sizeUsd === null || sizePct === null || !targetsOk
       ? null
       : { ...draft, sizeUsd, sizePct, name: name.trim() || follow.name }
+
+  function takeFrom(other: Follow) {
+    const next = sameSettings(draft, other)
+    setDraft(next)
+    setSize(String(next.sizeUsd))
+    setPercent(String(next.sizePct))
+    setTargetsOk(true)
+    setSource(other)
+    setTaken(taken + 1)
+  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -72,6 +94,24 @@ function CopyDialog({
               onChange={(event) => setName(event.target.value)}
             />
           </div>
+        )}
+
+        {isNew && others.length > 0 && (
+          <fieldset>
+            <legend>start with the settings of someone you copy?</legend>
+            <div className="chips small" role="group" aria-label="settings of">
+              {others.map((other) => (
+                <button
+                  key={other.id}
+                  type="button"
+                  aria-pressed={source?.id === other.id}
+                  onClick={() => takeFrom(other)}
+                >
+                  {other.name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
         )}
 
         <fieldset>
@@ -117,6 +157,42 @@ function CopyDialog({
         </fieldset>
 
         <fieldset>
+          <legend>how many of their buys a day?</legend>
+          <div className="chips small" role="group" aria-label="buys a day">
+            {DAY_BUYS.map((count) => (
+              <button
+                key={count}
+                type="button"
+                aria-pressed={(draft.maxDayBuys ?? 0) === count}
+                onClick={() => setDraft({ ...draft, maxDayBuys: count })}
+              >
+                {count === 0 ? 'all of them' : `at most ${count}`}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>stop buying with them after losing</legend>
+          <div className="chips small" role="group" aria-label="the most to lose with them">
+            {MOST_LOSS.map((usd) => (
+              <button
+                key={usd}
+                type="button"
+                aria-pressed={(draft.maxLossUsd ?? 0) === usd}
+                onClick={() => setDraft({ ...draft, maxLossUsd: usd })}
+              >
+                {usd === 0 ? 'never stop' : `$${usd}`}
+              </button>
+            ))}
+          </div>
+          <p className="fine">
+            counts everything you made and lost with them, open trades included.
+            what you hold still gets sold as planned.
+          </p>
+        </fieldset>
+
+        <fieldset>
           <legend>when should it sell?</legend>
           <div className="options">
             <label>
@@ -151,7 +227,9 @@ function CopyDialog({
         <fieldset>
           <legend>sell early at a target?</legend>
           <TargetPicker
-            start={follow}
+            // It keeps its own numbers, so it starts over with new ones.
+            key={taken}
+            start={source ?? follow}
             wholeOnly={mode === 'live'}
             onChange={(next) => {
               setTargetsOk(next !== null)
@@ -188,6 +266,11 @@ function within(text: string, max: number): number | null {
   return amount !== null && amount >= 1 && amount <= max ? amount : null
 }
 
+const halfOf = ({ restProfitPct }: Follow) =>
+  restProfitPct
+    ? ` (half of it, and the rest at ${restProfitPct}%)`
+    : ' (half of it)'
+
 function describePlan(follow: Follow): string {
   const exit =
     follow.exitMode === 'mirror'
@@ -195,16 +278,24 @@ function describePlan(follow: Follow): string {
       : 'you decide when to sell.'
   const targets = [
     follow.takeProfitPct > 0 &&
-      `up ${follow.takeProfitPct}%${follow.sellHalf ? ' (half of it)' : ''}`,
+      `up ${follow.takeProfitPct}%${follow.sellHalf ? halfOf(follow) : ''}`,
     follow.stopLossPct > 0 && `down ${follow.stopLossPct}%`,
     follow.trailPct && `${follow.trailPct}% below its highest price`,
+    follow.breakEvenPct &&
+      `back at the price you paid after it was up ${follow.breakEvenPct}%`,
     follow.maxMinutes && `open for ${follow.maxMinutes} minutes`,
   ].filter(Boolean)
   const early =
     targets.length > 0
       ? ` it also sells if a trade is ${targets.join(' or ')}.`
       : ''
-  return `when ${follow.name} buys, you spend ${describeSize(follow)}. ${exit}${early}`
+  const most = follow.maxDayBuys
+    ? `, at most ${follow.maxDayBuys} times a day`
+    : ''
+  const enough = follow.maxLossUsd
+    ? ` no new buys once you lost $${follow.maxLossUsd} with them.`
+    : ''
+  return `when ${follow.name} buys, you spend ${describeSize(follow)}${most}. ${exit}${early}${enough}`
 }
 
 export default CopyDialog

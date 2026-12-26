@@ -17,13 +17,136 @@ The list further down was made first. Later that day the design changed again, s
 
 The tests, accessibility, scrolling, security policy, broken data, wrong passwords, wrong connections, offline and notes were checked again on this version, and autopilot copied five real wallets with pretend money. The pretend wallet, the trader finder and the bot were not tried again.
 
+## Evening: a second look at the code that touches money
+
+These came after the 100 things below.
+
+- **A wrong price of SOL could break your limit.** The limit is in dollars, and one service said what a SOL costs. If it had said $1, a $5 buy would have asked for 5 SOL. Now two services have to agree within 5%, and the higher price counts.
+- **Missed sales.** koda reads the newest 10 transactions of a trader. After a longer pause, their sale could be further back, and koda kept the coin. Now it checks whether they still have it.
+- **A long list of real trades could forget a coin you own.** Only the newest 500 were kept. Coins you still own and trades without an answer now always stay.
+- **Numbers that make no sense** (decimals, balances) could slip past two checks. Now they are refused.
+- Reasons that a service gives are cleaned and shortened before koda shows them.
+- An answer of more than 10 MB is cut off.
+- koda can lock itself when nobody touches it. Signing out now waits until everything is saved.
+- The build writes real security headers for hosts that support them.
+
+Checked with the real services: a $5 quote with both prices, and a real swap that passed the check. No wallet was asked and nothing was sent. The lock was tried in a browser.
+
+## Night: more settings, sharing, credit and a new license
+
+- **License.** koda was MIT and is now AGPL-3.0 with a required author credit, see [NOTICE.md](../NOTICE.md). Copies people already have stay MIT.
+- **Credit.** On the website footer, the app footer, the sign-in page, in settings, in the bot's `/help` and on every saved trade picture.
+- **New limits.** Number of open trades, dollars per coin, cash kept back, buys per day, buys per day per trader, a stop after a good day, and hours of the day. All off until chosen, except three of them in the strict preset.
+- **New selling target.** Sells before a trade that was up becomes a loss.
+- **Practice.** Start with $10 to $1,000,000, and choose how much worse a copy's price is.
+- **Look and sound.** Color, background, up and down colors, text size, movement, blurred amounts and sound. The website itself does not change.
+- **Sets of rules.** Save them by name, or send them as a code. A code is checked like any outside data, shown rule by rule, and koda warns about limits it would loosen.
+- **Security.** Real trades can be switched off completely. A button erases everything, also when another koda tab is open. Packages cannot run programs during installation, updates wait a week, and GitHub scans the code (CodeQL). That scan and the waiting time start once this is on GitHub, and have not run yet.
+
+Checked in a browser: every new setting, saving, reloading, sharing and using a code, erasing, 375 and 1280 pixels, and axe with 0 problems on 7 pages and in all 18 color combinations. Not tried: a real wallet, and the bot against Discord or Telegram.
+
+## Late night: looking for mistakes
+
+Read again from start to end: the code for trades, limits, saving, prices, wallets and the bot. Fixed:
+
+- **Stops did not work while Solana was down.** Prices come from another service, but koda asked for both together. When wallets could not be read, prices were not looked at either, so a stop loss waited. Now prices go on, and one wallet that fails no longer holds up the others. Tried in a browser with the connection cut: the stop sold.
+- **A lost transaction could block a trader forever.** After 5 minutes koda moves on, and checks whether they still hold the coins you copied.
+- **One dead coin blocked "sell all".** The others are sold now. A coin nobody trades any more can be closed for $0.
+- **Practice was too kind in small markets.** Your own trade moves the price, and that is counted now. An empty market is never bought into, and pays nothing.
+- **Orders vanished in an empty market.** They keep waiting.
+- **A trade sold in parts counted as several.** The losing streak and "trades won" count it once.
+- **koda could copy a coin that the trader had already sold again.** It skips those.
+- **A trailing stop started at the first price check,** not at the price when you bought.
+- **A sale followed by a skipped buy gave no sound or notification.** Changing between practice and live could play a sound without a trade.
+- Search results show the new price of a coin you hold, not the last one koda knew.
+- Starting practice over keeps the copy cost you chose.
+- Codes from friends also warn about a loosened lowest total value and price limit.
+
+New: your numbers (by period, with a bar for each day), a loss limit for each trader, and keyboard shortcuts.
+
+## Midnight: real sales, price alerts and random data
+
+Fixed:
+
+- **A busy service could end a stop loss for real money.** koda gave up on a sale after three tries, also when only the price service was down. Tries that never reached your wallet now wait longer each time and go on for about two and a half hours. It still stops at once when you say no, and after three sales that Solana refused.
+- **The sell button could disappear.** Only the newest 8 real trades were shown, so a coin you still held could drop off the list. Everything that still needs you stays now.
+- **One failed answer threw away a whole trader report.** koda asks a second time, says when something is missing, and gives no report when more than a tenth is missing. A trade without a time no longer lands in 1970.
+- **The bot sent its daily message several times** after the computer had slept for days.
+- **Absurdly big numbers** in a file or from a service could turn a total into "not a number". They are refused.
+
+New: price alerts for coins on your watchlist, in the app and in the bot, with `/alert` and `/alerts` in Telegram.
+
+Tried for real, with pretend services on this computer:
+
+- The whole bot, against a pretend Telegram, Discord, Solana and price service: commands, copying a buy and a sale, a stop loss while Solana is down, a restart, and messages from a stranger.
+- Real sales in the browser with a pretend wallet: a service that fails six times, a "no", a changed amount, and a coin that is gone.
+- Forty random games with thousands of steps. After each step every dollar has to be in cash, in a trade, or won or lost.
+- Junk in every single place of the saved data.
+
+**Not tried:** a real wallet with real SOL, and the real Telegram and Discord.
+
+## After midnight: reading the rest again
+
+Fixed:
+
+- **A comma could make an amount ten times bigger.** Many countries write 1.5 as "1,5", and koda read that as 15, also for real money. A comma only counts between thousands now. Everything else is refused.
+- **One dead coin could stop every stop loss.** When the price of a nearly empty market could not be checked, koda threw away all other prices too. Now only that coin waits. Real trades still need every price.
+- **koda kept asking a service that was down.** With a busy trader it sent 129 requests in 13 seconds. Now it sends 2, and rests 30 seconds.
+- **Trader reports ignored a second buy of the same coin.** koda copies that buy, so the report counts it now. Numbers of traders who go back into coins can change.
+- **A buy could be skipped without a word** when a new coin had no price yet. It is in the list of what happened now.
+- **The bot lost a message** when Discord or Telegram was busy. It tries once more.
+- Results by trader were split in two after you renamed someone. "Best and worst" counted the parts of one trade apart.
+- Opening a skipped coin could show an hours old price.
+- Erasing everything from the lock screen, and opening an account file, now go wrong safely.
+
+New: search your finished trades by coin, trader, note, won or lost, and save only those as a spreadsheet. A new trader can start with the settings of someone you already copy.
+
+Tried in a browser at 1200 and 375 pixels: both new things, axe with 0 problems on them, and the requests while a service is down.
+
+## A test of selling plans
+
+A report says what copying someone would have made. It could not say if a stop loss would have helped. Now it can:
+
+- koda gets the old prices of up to 8 of their newest trades and plays them again with six selling plans, or your own numbers.
+- It uses the same code as autopilot, so a target does exactly the same in the test. Without targets, the result agrees with the report.
+- It counts the bad price first when one bar of the chart reached both targets, and it cannot sell at a stop that the price jumped over.
+- A chart that does not fit to what the trader paid is left out.
+- **Use** fills the plan in when you copy them. If you copy them already, it changes that trader.
+- The free chart service takes about five requests a minute, which I measured. So the test takes a minute or two, and shows each trade as soon as it has it.
+- It says how few trades it used, and that a plan that fits the past best is often luck.
+
+The same test works on **your own trades**, for everything at once or for one trader. There a plan can only sell earlier than you did, and koda says so. In Telegram it is `/plans ADDRESS`.
+
+New: a **second take profit**. In practice you can sell half at +50% and the rest at +200%, for example.
+
+New: **what did skipped coins do after that?** koda now remembers the price when a rule skips a coin. On the autopilot page, or with `/skips` in Telegram, it shows for each rule how many of those coins are higher now, and the middle change. A coin in an empty market counts as a full loss, because nobody can sell it.
+
+Also fixed: after half of a trade was sold, a new take profit for the rest did nothing. Copying your first trader from the leaderboard or from a coin's buyers did not start practice autopilot, but the other two ways did.
+
+## Links, your home screen, and lost trades
+
+- **A link to a trader.** Under a report you can copy a link such as `#/app/traders/ADDRESS`. It opens a look at that wallet with a clear warning, and copies nobody. The `/report` answer in Telegram has the same link.
+- **koda on your home screen.** The website can now be installed on a phone or a computer. On an iPhone the installed koda has its own storage, so load a backup there.
+- **Keeping your data.** Settings can ask the browser not to clear koda when the disk is nearly full.
+- **Real trades as a spreadsheet**, with the exact change in SOL.
+
+Fixed:
+
+- **A real sale that Solana never received stayed "not sure" forever**, and the coin could not be sold in koda any more. koda now looks again by itself. When Solana never saw the trade and it has expired, it counts as not sent.
+- **Dead coins made traders look good.** A report counted the last price of coins that nobody can sell any more. They count as zero now.
+- A practice buy that could not happen closed the window as if it had worked. It says so now.
+- A long bot answer was refused by Telegram. It comes in parts now.
+- Small phones: a long address ran out of its window, and two words touched each other.
+
+The real sale fix is tested with made-up answers, not with real money.
+
 ## Results
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 180 passed, in 28 files |
+| `npm test` | 324 passed, in 48 files |
 | `npm run lint` | no problems |
-| `npm run build` | works. First load about 105 kB of script and 11 kB of styles, zipped. The app adds 41 kB |
+| `npm run build` | works. First load about 107 kB of script and 11 kB of styles, zipped. The app adds 54 kB |
 | `npm audit` | 0 known problems |
 | `npm audit signatures` | 30 packages with a verified origin |
 | Accessibility (axe) | 0 problems on the website, both text pages and every app screen, at 1280 and 390 pixels |

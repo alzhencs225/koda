@@ -4,13 +4,14 @@ import PriceChart from '../components/PriceChart'
 import type { PriceLine } from '../components/PriceChart'
 import TargetPicker from '../components/TargetPicker'
 import {
-  COPY_GAP,
+  gapOf,
   MAX_NOTE,
   resultOf,
   saleValue,
   setNote,
   setTargets,
   targetsOf,
+  writeOff,
 } from '../engine/account'
 import { updateAccount } from '../state/store'
 import type { Account, Position, Targets } from '../types/koda'
@@ -21,6 +22,7 @@ import {
   formatTime,
   formatUsd,
   toneOf,
+  percentOf,
 } from '../utils/format'
 import { describeTargets } from './describeTargets'
 import LiveChart from './LiveChart'
@@ -36,8 +38,8 @@ interface TradeDialogProps {
 const SHARES = [0.25, 0.5, 1]
 
 /** The market price where a target sells, with the copy gap counted in. */
-const priceAt = (entry: number, percent: number) =>
-  (entry * (1 + percent / 100)) / (1 - COPY_GAP)
+const priceAt = (entry: number, percent: number, gap: number) =>
+  (entry * (1 + percent / 100)) / (1 - gap)
 
 /** Everything about one trade: its chart, its targets and selling it. */
 function TradeDialog({ account, position, onClose }: TradeDialogProps) {
@@ -66,14 +68,14 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
     lines.push({
       kind: 'profit',
       label: `sell at +${targets.takeProfitPct}%`,
-      priceUsd: priceAt(entryPriceUsd, targets.takeProfitPct),
+      priceUsd: priceAt(entryPriceUsd, targets.takeProfitPct, gapOf(account)),
     })
   }
   if (targets && targets.stopLossPct > 0) {
     lines.push({
       kind: 'stop',
       label: `sell at -${targets.stopLossPct}%`,
-      priceUsd: priceAt(entryPriceUsd, -targets.stopLossPct),
+      priceUsd: priceAt(entryPriceUsd, -targets.stopLossPct, gapOf(account)),
     })
   }
 
@@ -156,7 +158,7 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
           bought {formatTime(position.openedAt)}
           {position.traderName === 'you' ? '' : ` with ${position.traderName}`}.
           {finished === null &&
-            ` the ${COPY_GAP * 100}% selling cost is already counted.`}
+            ` the ${percentOf(gapOf(account))}% selling cost is already counted.`}
         </p>
 
         {finished !== null ? (
@@ -218,6 +220,26 @@ function TradeDialog({ account, position, onClose }: TradeDialogProps) {
           <p className="error" role="alert">
             {error}
           </p>
+        )}
+        {error === NO_PRICE && finished === null && (
+          <div className="heads-up">
+            <strong>does it never get a price again?</strong>
+            <p>
+              then nobody trades this coin any more. you can close the trade for
+              $0, so your numbers tell the truth.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                updateAccount('practice', (current) =>
+                  writeOff(current, position.id, new Date().toISOString()),
+                )
+              }}
+            >
+              count it as lost
+            </button>
+          </div>
         )}
         <div className="dialog-actions">
           <button

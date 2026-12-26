@@ -76,6 +76,9 @@ it('refuses prices far from the market', () => {
   expect(check(98, 1)).not.toThrow()
   expect(check(80, 1)).toThrow('much worse')
   expect(check(98)).toThrow('no known market price')
+  // Numbers that make no sense must not slip through.
+  expect(() => checkPrice(quote(98), 'buy', NaN, 1, 100)).toThrow('much worse')
+  expect(() => checkPrice(quote(98), 'buy', 6, 1, NaN)).toThrow('much worse')
 })
 
 it('finds the traps in a coin', () => {

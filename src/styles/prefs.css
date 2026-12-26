@@ -1,0 +1,206 @@
+/* Your own look, chosen in settings. See src/state/prefs.ts. Only the app wears
+   it, so the website stays the same for everyone. */
+
+[data-accent='green'] {
+  --moon: #7be88e;
+  --moon-light: #a3f2b0;
+}
+
+[data-accent='blue'] {
+  --moon: #8ac6ff;
+  --moon-light: #b3daff;
+}
+
+[data-accent='pink'] {
+  --moon: #ffa3cf;
+  --moon-light: #ffc4e0;
+}
+
+[data-accent='orange'] {
+  --moon: #ffab5c;
+  --moon-light: #ffc78f;
+}
+
+[data-accent='white'] {
+  --moon: #f3f5f4;
+  --moon-light: #ffffff;
+}
+
+[data-background='dim'] {
+  --night: #17191b;
+  --deep: #1e2123;
+  --raised: #292c2f;
+  --line: #383c40;
+  --edge: #77828a;
+}
+
+[data-background='blue-night'] {
+  --night: #0b1020;
+  --deep: #11182b;
+  --raised: #1c253c;
+  --line: #2b3650;
+  --edge: #6d7b98;
+}
+
+/* Up and down that also work when green and red look the same to you. */
+[data-tones='blue-and-orange'] {
+  --gain: #7cc4ff;
+  --loss: #ffb067;
+  --up: #3f93dc;
+  --down: #dd7a22;
+}
+
+[data-size='small'] {
+  font-size: 87.5%;
+}
+
+[data-size='large'] {
+  font-size: 118.75%;
+}
+
+[data-motion='off'] {
+  scroll-behavior: auto;
+}
+
+[data-motion='off'] :is(*, ::before, ::after) {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* For when someone can see your screen. Point at a number to read it. */
+[data-money='blurred']
+  :is(
+    .cockpit h1,
+    .cockpit h1 + p,
+    .stats dd,
+    .amount,
+    .trade p:first-of-type,
+    .real-list p:first-of-type,
+    .trades-foot b,
+    .ticket-result,
+    .sell-row span,
+    .follow b,
+    .results b,
+    .highlights b,
+    .toast b,
+    .facts dd,
+    .days b,
+    .chart-start,
+    .chart-tip
+  ):not(:hover) {
+  filter: blur(0.4em);
+}
+
+.pref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-block: 14px;
+}
+
+.pref > div:first-child {
+  flex: 1 1 120px;
+}
+
+.pref .fine {
+  margin-top: 2px;
+}
+
+.set-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 12px;
+}
+
+.rule-words {
+  display: grid;
+  gap: 6px;
+  margin-block: 16px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.setup-code {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--night);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.hour {
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 2px solid var(--moon);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+.off .hour {
+  border-color: var(--edge);
+}
+
+.credit {
+  color: var(--mist);
+  font-size: 0.875rem;
+}
+
+.app-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-inline: var(--gutter);
+  padding-block: 24px 32px;
+  border-top: 1px solid var(--line);
+}
+
+.app-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  color: var(--mist);
+  font-size: 0.875rem;
+}
+
+.lock-screen .credit {
+  margin-top: 32px;
+}
+
+.set-list {
+  margin-block: 16px;
+}
+
+.settings button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* On a phone the tabs lie over the bottom of the page. */
+@media (max-width: 820px) {
+  .app-main {
+    padding-block-end: 40px;
+  }
+
+  .app-foot {
+    padding-block-end: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  [data-size='large'] .tabs a {
+    padding-inline: 4px;
+    font-size: 0.8125rem;
+  }
+}

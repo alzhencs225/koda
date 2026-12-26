@@ -78,12 +78,13 @@ export function listenTo(
         params?: {
           result?: { value?: { err?: unknown; signature?: string } }
         }
-      }
+      } | null
       try {
         message = JSON.parse(String(data))
       } catch {
         return
       }
+      if (typeof message !== 'object' || message === null) return
       if (message.id && message.error) return
       if (message.id) {
         accepted += 1

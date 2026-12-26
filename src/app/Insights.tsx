@@ -1,50 +1,37 @@
-import { openPositions, resultOf, saleValue } from '../engine/account'
+import { finishedTrades, resultWith } from '../engine/account'
+import type { FinishedTrade } from '../engine/account'
+import SkipCheck from './SkipCheck'
 import type { Account } from '../types/koda'
 import { formatSignedUsd, toneOf } from '../utils/format'
 
 interface Row {
+  id: string
   label: string
   value: number
 }
 
-interface Finished {
-  symbol: string
-  traderName: string
-  result: number
-}
-
-function addUp(rows: Row[]): Row[] {
+function addUp(rows: Omit<Row, 'id'>[]): Row[] {
   const totals = new Map<string, number>()
   for (const { label, value } of rows) {
     totals.set(label, (totals.get(label) ?? 0) + value)
   }
   return [...totals]
-    .map(([label, value]) => ({ label, value }))
+    .map(([label, value]) => ({ id: label, label, value }))
     .sort((a, b) => b.value - a.value)
 }
 
 function resultsByTrader(account: Account): Row[] {
-  const open = openPositions(account)
-  return addUp(
-    account.positions.map((position) => ({
-      label: position.traderName,
-      value: open.includes(position)
-        ? saleValue(account, position) - position.sizeUsd
-        : (resultOf(position) ?? 0),
-    })),
-  )
-}
-
-/** Every finished trade, best result first. */
-function finishedTrades(account: Account): Finished[] {
-  return account.positions
-    .flatMap((position) => {
-      const result = resultOf(position)
-      if (result === null) return []
-      const { symbol, traderName } = position
-      return [{ symbol, traderName, result }]
-    })
-    .sort((a, b) => b.result - a.result)
+  // By wallet and not by name, because you can give a trader a new name.
+  const names = new Map<string, string>()
+  for (const { followId, traderName } of account.positions) {
+    if (!names.has(followId)) names.set(followId, traderName)
+  }
+  for (const { id, name } of account.follows) {
+    if (names.has(id)) names.set(id, name)
+  }
+  return [...names]
+    .map(([id, label]) => ({ id, label, value: resultWith(account, id) }))
+    .sort((a, b) => b.value - a.value)
 }
 
 function skipReasons(account: Account): Row[] {
@@ -61,8 +48,8 @@ function ResultBars({ rows }: { rows: Row[] }) {
   const largest = Math.max(1, ...rows.map((row) => Math.abs(row.value)))
   return (
     <ul className="bars results">
-      {rows.map(({ label, value }) => (
-        <li key={label}>
+      {rows.map(({ id, label, value }) => (
+        <li key={id}>
           <span>{label}</span>
           <span className="bar-track" aria-hidden="true">
             <i
@@ -94,13 +81,17 @@ function CountBars({ rows }: { rows: Row[] }) {
   )
 }
 
-function TradeLine({ label, trade }: { label: string; trade: Finished }) {
+function TradeLine({ label, trade }: { label: string; trade: FinishedTrade }) {
   return (
     <li>
       <span>{label}</span>
       <strong>{trade.symbol}</strong>
-      <span>with {trade.traderName}</span>
-      <b className={toneOf(trade.result)}>{formatSignedUsd(trade.result)}</b>
+      <span>
+        {trade.traderName === 'you' ? 'on your own' : `with ${trade.traderName}`}
+      </span>
+      <b className={toneOf(trade.resultUsd)}>
+        {formatSignedUsd(trade.resultUsd)}
+      </b>
     </li>
   )
 }
@@ -108,7 +99,9 @@ function TradeLine({ label, trade }: { label: string; trade: Finished }) {
 function Insights({ account }: { account: Account }) {
   const results = resultsByTrader(account)
   const skips = skipReasons(account)
-  const finished = finishedTrades(account)
+  const finished = finishedTrades(account.positions).sort(
+    (a, b) => b.resultUsd - a.resultUsd,
+  )
   const best = finished[0]
   const worst = finished[finished.length - 1]
 
@@ -133,6 +126,7 @@ function Insights({ account }: { account: Account }) {
         ) : (
           <CountBars rows={skips} />
         )}
+        <SkipCheck activity={account.activity} />
       </section>
       <section className="panel wide">
         <h2>best and worst</h2>

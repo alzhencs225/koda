@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { readBook } from './realBook'
+import type { RealBook } from '../engine/realPlan'
+import { readBook, shorten } from './realBook'
 
 const WALLET = '9N7qyobodaWDmXdVbuMHSAg1zHZgxKy5SHWZexyVEvKn'
 const trade = {
@@ -27,4 +28,27 @@ it('keeps the good trades and asks for your limits again after damage', () => {
   expect(read?.agreed).toBe(false)
   expect(readBook(JSON.stringify({ ...book, maxDayUsd: -1 }))?.agreed).toBe(false)
   expect(readBook('{oops')).toBeNull()
+})
+
+it('never forgets a coin you own or a trade without an answer', () => {
+  const make = (id: string, change = {}) => ({ ...trade, id, ...change })
+  const long = {
+    ...book,
+    // Newest first.
+    trades: [
+      make('new', { status: 'failed' }),
+      make('sale', { side: 'sell', buyId: 'sold' }),
+      make('old failed', { status: 'failed' }),
+      make('sold', { coins: '5' }),
+      make('unsure', { status: 'unsure' }),
+      make('owned', { coins: '5' }),
+    ],
+  } as RealBook
+  expect(shorten(long, 2).map((item) => item.id)).toEqual([
+    'new',
+    'sale',
+    'unsure',
+    'owned',
+  ])
+  expect(shorten(long, 6)).toBe(long.trades)
 })

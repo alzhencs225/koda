@@ -1,4 +1,6 @@
+import HoursRow from './HoursRow'
 import NeverBuy from './NeverBuy'
+import RuleSets from './RuleSets'
 import { useState } from 'react'
 import RuleRow from '../components/RuleRow'
 import Switch from '../components/Switch'
@@ -9,6 +11,7 @@ import {
   COIN_RULE_TEXT,
   LIMIT_RULE_TEXT,
   RULE_PRESETS,
+  sameRules,
 } from '../engine/rules'
 import { updateAccount } from '../state/store'
 import type { Account, Mode, TradeRules } from '../types/koda'
@@ -53,8 +56,7 @@ function RulesTab({ mode, account }: RulesTabProps) {
         <h2>start from a preset</h2>
         <ul className="presets">
           {RULE_PRESETS.map((preset) => {
-            const selected =
-              JSON.stringify(preset.rules) === JSON.stringify(rules)
+            const selected = sameRules(preset.rules, rules)
             return (
               <li key={preset.name}>
                 <button
@@ -139,6 +141,10 @@ function RulesTab({ mode, account }: RulesTabProps) {
                 onChange={(rule) => apply({ ...rules, [key]: rule })}
               />
             ))}
+            <HoursRow
+              rule={rules.hours}
+              onChange={(hours) => apply({ ...rules, hours })}
+            />
           </div>
           <p className="fine">
             liquidity is the money available to trade against. when it is low,
@@ -146,6 +152,8 @@ function RulesTab({ mode, account }: RulesTabProps) {
           </p>
         </section>
       </div>
+
+      <RuleSets mode={mode} account={account} />
 
       <NeverBuy mode={mode} coins={account.neverBuy} />
     </>

@@ -1,6 +1,9 @@
 {
   "name": "koda",
   "private": true,
+  "author": "alzhencs225 (https://github.com/alzhencs225)",
+  "homepage": "https://alzhencs225.github.io/koda/",
+  "repository": "github:alzhencs225/koda",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -29,6 +32,6 @@
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "description": "Social trading on autopilot for Solana. Free and open source. Practice first, then follow real wallets. Runs in your browser."
 }

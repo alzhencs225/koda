@@ -13,6 +13,7 @@ const RULES = [
   "style-src 'self'",
   "font-src 'self'",
   "img-src 'self' data:",
+  "manifest-src 'self'",
   // Any secure address, because you can choose your own Solana connection.
   "connect-src 'self' https: wss:",
   "base-uri 'none'",
@@ -22,9 +23,28 @@ const RULES = [
   "trusted-types 'none'",
 ].join('; ')
 
+/**
+ * The same rules and a few more, as real headers. Cloudflare Pages and Netlify
+ * read this file. GitHub Pages does not, so there it changes nothing.
+ */
+const HEADERS = [
+  '/*',
+  // Only a real header can stop other websites from showing koda inside them.
+  `  Content-Security-Policy: ${RULES}; frame-ancestors 'none'`,
+  '  X-Frame-Options: DENY',
+  '  X-Content-Type-Options: nosniff',
+  '  Referrer-Policy: no-referrer',
+  '  Strict-Transport-Security: max-age=31536000',
+  '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  '',
+].join('\n')
+
 const securityRules = (): Plugin => ({
   name: 'koda-security-rules',
   apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: '_headers', source: HEADERS })
+  },
   transformIndexHtml: () => [
     {
       tag: 'meta',

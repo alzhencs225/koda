@@ -1,27 +1,19 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
-import { saveFollow } from '../engine/account'
-import { updateAccount } from '../state/store'
 import type { Follow, Mode } from '../types/koda'
 import { shortAddress } from '../utils/format'
 import { checkWalletAddress } from '../utils/validation'
 import CopyDialog from './CopyDialog'
-import { newFollow } from './newFollow'
+import { newFollow, startCopying } from './newFollow'
 import WalletLook from './WalletLook'
 
 interface TraderPickerProps {
   mode: Mode
   follows: Follow[]
-  /** Turn pretend trading on as soon as the first trader is saved. */
-  startsAutopilot?: boolean
 }
 
 /** Takes the address of any Solana wallet. */
-function TraderPicker({
-  mode,
-  follows,
-  startsAutopilot = false,
-}: TraderPickerProps) {
+function TraderPicker({ mode, follows }: TraderPickerProps) {
   const [draft, setDraft] = useState<Follow | null>(null)
   const [address, setAddress] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -90,11 +82,7 @@ function TraderPicker({
           onSave={(follow) => {
             setAddress('')
             setLooking(null)
-            updateAccount(mode, (account) => ({
-              ...saveFollow(account, follow),
-              autopilot:
-                mode === 'practice' && (startsAutopilot || account.autopilot),
-            }))
+            startCopying(mode, follow)
           }}
         />
       )}

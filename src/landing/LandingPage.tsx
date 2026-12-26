@@ -5,11 +5,13 @@ import type { Mode } from '../types/koda'
 import AgreeDemo from './AgreeDemo'
 import LiveDemo from './LiveDemo'
 import MirrorScene from './MirrorScene'
+import OpenSource from './OpenSource'
 import RealTrades from './RealTrades'
 import RulesDemo from './RulesDemo'
 import SafetyPromise from './SafetyPromise'
 import SiteFooter from './SiteFooter'
 import TargetDemo from './TargetDemo'
+import { MAKER } from '../utils/credit'
 import { useTitle } from '../utils/useTitle'
 
 const WHY =
@@ -47,7 +49,7 @@ const QUESTIONS = [
   {
     question: 'who made koda?',
     answer:
-      'my name is alex, i am a student and solo developer who is learning crypto myself. this project is imperfect; this is fully open source and you can remix it for yourself, with attribution to me.',
+      'my name is alex, i am a student and solo developer who is learning crypto myself. this project is imperfect; this is fully open source and you can remix it for yourself, with attribution to me. on github i am alzhencs225.',
   },
   {
     question: 'does koda trade with real money?',
@@ -62,7 +64,17 @@ const QUESTIONS = [
   {
     question: 'what does koda cost?',
     answer:
-      'nothing. there are no fees and no paid plan, and all of the code is open source under the mit license. you only pay what solana and the exchanges charge for real trades.',
+      'nothing. there are no fees and no paid plan, and all of the code is open source under the agpl license. you only pay what solana and the exchanges charge for real trades.',
+  },
+  {
+    question: 'can i make my own version of koda?',
+    answer:
+      'yes, and it is free. change what you want and use it. if you publish it or run it for others, keep a visible credit to alzhencs225 with a link to the original, and share your code under the same license.',
+  },
+  {
+    question: 'how much can i change without code?',
+    answer:
+      'a lot. every rule and limit, the hours koda may buy in, how many buys a day from each trader, when to sell, how much pretend money you start with, and how the app looks and sounds. you can save sets of rules and send them to friends as a code. the code holds no wallets or trades, and koda shows every rule before you use it.',
   },
   {
     question: 'can i copy people from fomo and pump.fun?',
@@ -73,6 +85,11 @@ const QUESTIONS = [
     question: 'how do i find someone to copy?',
     answer:
       'press "look for traders" in the app. koda finds wallets that took money out of today\'s biggest risers, reads their past trades, and works out what copying them would have done. it points out results that hang on one coin, and trades that are too fast to copy. the past does not say what comes next.',
+  },
+  {
+    question: 'would a stop loss have helped?',
+    answer:
+      'you can test it before you copy someone. koda gets the old prices and plays their newest trades again with a stop loss, a take profit or your own numbers. it does the same with your own trades. it also shows what the coins did that your rules skipped. a few old trades are often luck, and koda says so.',
   },
   {
     question: 'how much does each copy cost?',
@@ -87,7 +104,7 @@ const QUESTIONS = [
   {
     question: 'does it copy sells too?',
     answer:
-      'yes. for each trader you choose if koda sells when they sell or waits for you. a take profit, a stop loss, a trailing stop or a time limit can sell earlier in both cases. in practice, if they sell half, you sell half. real trades are always sold whole.',
+      'yes. for each trader you choose if koda sells when they sell or waits for you. a take profit, a stop loss, a trailing stop, a time limit or a guard for gains can sell earlier in both cases. in practice, if they sell half, you sell half. real trades are always sold whole.',
   },
   {
     question: 'does it run when i close the page?',
@@ -172,6 +189,7 @@ function LandingPage() {
           <a href="#rules">rules</a>
           <a href="#trades">real trades</a>
           <a href="#safety">security</a>
+          <a href="#open">open source</a>
           <a href="#questions">questions</a>
         </nav>
         <a className="button primary" href="#/app">
@@ -199,7 +217,8 @@ function LandingPage() {
               try it with a pretend $1,000
             </a>
             <p className="hero-note">
-              free, open source, no account needed. the chart is an example.
+              free and open source, made by {MAKER}. no fees, no account needed.
+              the chart is an example.
             </p>
           </div>
         </section>
@@ -229,6 +248,8 @@ function LandingPage() {
         <RealTrades />
 
         <SafetyPromise />
+
+        <OpenSource />
 
         <section id="compare" className="band">
           <div className="band-head">

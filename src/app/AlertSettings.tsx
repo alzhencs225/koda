@@ -6,8 +6,8 @@ function AlertSettings() {
   return (
     <>
       <p>
-        get a notification for each trade while koda is open in another
-        tab.
+        get a notification for each trade and price alert while koda is open
+        in another tab.
       </p>
       {supported ? (
         <button type="button" aria-pressed={on} onClick={() => change(!on)}>

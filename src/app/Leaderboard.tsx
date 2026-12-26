@@ -30,7 +30,7 @@ function Leaderboard({ mode, follows, onCopy }: LeaderboardProps) {
     <section className="finder">
       <h2>your leaderboard</h2>
       <p className="fine">
-        everyone you got a report on, ranked by what copying their typical coin
+        everyone you got a report on, ranked by what copying their typical trade
         would have made, so one lucky win does not count much. the past does not say what comes next.
       </p>
       <ol className="rows">
@@ -52,7 +52,7 @@ function Leaderboard({ mode, follows, onCopy }: LeaderboardProps) {
                     {name}
                   </a>
                   <p>
-                    {item.won} of {item.finished} coins won. {item.verdict}.
+                    {item.won} of {item.finished} trades won. {item.verdict}.
                     checked {formatTime(item.at)}.
                   </p>
                 </div>
@@ -60,7 +60,7 @@ function Leaderboard({ mode, follows, onCopy }: LeaderboardProps) {
                   <b className={toneOf(item.perCoinPct)}>
                     {formatSignedPercent(item.perCoinPct)}
                   </b>
-                  <span>typical coin</span>
+                  <span>typical trade</span>
                 </p>
                 <div className="row-buttons">
                   <button

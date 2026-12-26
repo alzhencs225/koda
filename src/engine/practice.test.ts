@@ -175,7 +175,9 @@ describe('selling', () => {
     const { id } = opened.positions[0]
     const sold = sellPosition(opened, id, NOW, 'you sold')
     const returned = 50 * ((1 - COPY_GAP) / (1 + COPY_GAP))
-    expect(sold.cashUsd).toBeCloseTo(950 + returned, 6)
+    // Your own trade moves the price a little too, but not by much.
+    expect(sold.cashUsd).toBeLessThan(950 + returned)
+    expect(sold.cashUsd).toBeGreaterThan(950 + returned - 0.2)
     expect(sellPosition(sold, id, NOW, 'you sold')).toBe(sold)
   })
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { nextRealTrade } from '../engine/realPlan'
-import { buyReal, recheck, sellReal } from '../live/runReal'
+import { buyReal, LOST_MS, recheck, sellReal } from '../live/runReal'
 import { addressOf, getConnection, useConnection } from '../live/wallet'
 import { getBook } from '../state/realBook'
 import { getState } from '../state/store'
@@ -26,7 +26,11 @@ export function useRealAutopilot(): RealAutopilot {
   const on = armed !== null && armed.wallet === address
 
   useEffect(() => {
-    recheck().catch(() => {})
+    const look = () => void recheck().catch(() => {})
+    look()
+    // A trade without an answer gets one later, also without a reload.
+    const timer = setInterval(look, LOST_MS)
+    return () => clearInterval(timer)
   }, [])
 
   useEffect(() => {

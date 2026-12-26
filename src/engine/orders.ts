@@ -1,5 +1,5 @@
 import type { Account, Order, Targets } from '../types/koda'
-import { buyCoin, checkOwnBuy } from './account'
+import { buyCoin, checkOwnBuy, isDead } from './account'
 
 // Limit orders: buy a coin by itself once its price fell far enough. Practice
 // only, because a real buy always needs your approval at that moment.
@@ -42,10 +42,10 @@ export function fillOrders(account: Account, now: string): Account {
   return ordersOf(account).reduce((current, order) => {
     const age = new Date(now).getTime() - new Date(order.placedAt).getTime()
     if (age > WEEK_MS) return cancelOrder(current, order.id)
-    const price = current.coins[order.coinId]?.priceUsd
-    if (price === undefined || price > order.priceUsd) return current
-    // Without enough cash it keeps waiting.
-    if (checkOwnBuy(current, order.sizeUsd)) return current
+    const coin = current.coins[order.coinId]
+    if (!coin || coin.priceUsd > order.priceUsd) return current
+    // Without enough cash, or with an empty market, it keeps waiting.
+    if (isDead(coin) || checkOwnBuy(current, order.sizeUsd)) return current
     return buyCoin(
       cancelOrder(current, order.id),
       order.id,

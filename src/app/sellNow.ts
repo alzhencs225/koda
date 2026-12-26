@@ -7,13 +7,18 @@ import type { Position } from '../types/koda'
 export const NO_PRICE =
   'could not get a fresh price, so nothing was sold. try again in a moment.'
 
-/** Sells pretend coins at a fresh price, since the last one may be old. */
-export async function sellNow(positions: Position[], share = 1) {
+/**
+ * Sells pretend coins at a fresh price, since the last one may be old. A coin
+ * without a price stays, and never holds up the others. Returns how many stay.
+ */
+export async function sellNow(
+  positions: Position[],
+  share = 1,
+): Promise<number> {
   const mints = [...new Set(positions.map((position) => position.coinId))]
   const quotes = await fetchQuotes(mints)
-  if (mints.some((mint) => !quotes[mint])) {
-    throw new Error('no price')
-  }
+  const priced = positions.filter((position) => quotes[position.coinId])
+  if (priced.length === 0) throw new Error('no price')
 
   const now = new Date().toISOString()
   const reason = share < 1 ? `you sold ${share * 100}% of it` : 'you sold it'
@@ -22,9 +27,10 @@ export async function sellNow(positions: Position[], share = 1) {
     for (const [mint, quote] of Object.entries(quotes)) {
       coins[mint] = withPrice(coins[mint], quote)
     }
-    return positions.reduce(
+    return priced.reduce(
       (current, { id }) => sellShare(current, id, share, now, reason),
       { ...account, coins },
     )
   })
+  return positions.length - priced.length
 }

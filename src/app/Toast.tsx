@@ -4,12 +4,11 @@ import { formatSignedUsd, formatUsd, toneOf } from '../utils/format'
 
 const SHOW_MS = 4_500
 
-/** A short note about a new trade, for when its list is not on screen. */
+/** A short note about the latest trade, for when its list is not on screen. */
 function Toast({ latest }: { latest: ActivityItem | undefined }) {
   // Whatever happened before this page opened is not news.
   const [seen, setSeen] = useState(latest?.id)
-  const isNews =
-    latest !== undefined && latest.id !== seen && latest.outcome !== 'skipped'
+  const isNews = latest !== undefined && latest.id !== seen
   const id = latest?.id
 
   useEffect(() => {

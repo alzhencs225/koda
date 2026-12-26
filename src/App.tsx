@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import LandingPage from './landing/LandingPage'
 import LegalPage from './landing/LegalPage'
+import { watchAway } from './state/awayLock'
 import { useRoute } from './utils/useRoute'
 
 // The app is its own download, so the website shows up sooner.
@@ -16,11 +17,13 @@ function App() {
     return () => clearTimeout(timer)
   }, [])
 
+  useEffect(watchAway, [])
+
   if (route.page === 'landing') return <LandingPage />
   if (route.page !== 'app') return <LegalPage kind={route.page} />
   return (
     <Suspense fallback={<p className="opening" role="status">opening koda</p>}>
-      <AppShell tab={route.tab} coin={route.coin} />
+      <AppShell tab={route.tab} address={route.linked} />
     </Suspense>
   )
 }

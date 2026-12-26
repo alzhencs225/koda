@@ -20,6 +20,8 @@ export type RealStatus =
  * the start, so a page that closes now can never leave a doubt.
  */
 export const NOT_ASKED = 'it stopped before your wallet was asked'
+/** The note of a sale that has nothing left to sell. */
+export const NOT_HELD = 'this coin is no longer in your wallet'
 
 export interface RealTrade {
   id: string
@@ -57,6 +59,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_BUY_AGE_MS = 60_000
 const RETRY_SELL_MS = 30_000
 const MAX_SELL_TRIES = 3
+/** Sales that never reached your wallet cost nothing, so koda tries longer. */
+const MAX_PREPARE_TRIES = 20
+const MAX_RETRY_MS = 10 * 60_000
 
 const spent = (status: RealStatus) =>
   status !== 'failed' && status !== 'declined'
@@ -101,8 +106,52 @@ export function realHoldings(book: RealBook): RealTrade[] {
   )
   return book.trades.filter(
     (trade) =>
-      trade.side === 'buy' && trade.status === 'done' && !sold.has(trade.id),
+      trade.side === 'buy' &&
+      trade.status === 'done' &&
+      // Without coins there is nothing to sell, and trying would hold up the rest.
+      Boolean(trade.coins) &&
+      trade.coins !== '0' &&
+      !sold.has(trade.id),
   )
+}
+
+/**
+ * The newest trades for the list, with everything that still needs you: coins
+ * to sell and trades without an answer. Of a sale that was tried again and
+ * again, only the last try is shown.
+ */
+export function tradesToShow(book: RealBook, most: number): RealTrade[] {
+  const needed = new Set(realHoldings(book).map((trade) => trade.id))
+  const tried = new Set<string>()
+  const list = book.trades.filter(({ side, status, buyId, signature }) => {
+    if (side !== 'sell' || status !== 'failed' || !buyId || signature) return true
+    if (tried.has(buyId)) return false
+    tried.add(buyId)
+    return true
+  })
+  return list.filter(
+    (trade, index) =>
+      index < most ||
+      needed.has(trade.id) ||
+      ['asking', 'sent', 'unsure'].includes(trade.status),
+  )
+}
+
+/**
+ * May koda try this sale again by itself? A busy price service must not end a
+ * stop loss, so those tries only wait a little longer each time.
+ */
+function maySellAgain(tries: RealTrade[], now: string): boolean {
+  // You said no, so it is up to you now.
+  if (tries.some((trade) => trade.status === 'declined')) return false
+  if (tries.some((trade) => trade.note === NOT_HELD)) return false
+  const asked = tries.filter((trade) => trade.signature)
+  if (asked.length >= MAX_SELL_TRIES || tries.length >= MAX_PREPARE_TRIES) {
+    return false
+  }
+  if (tries.length === 0) return true
+  const wait = Math.min(RETRY_SELL_MS * 2 ** (tries.length - 1), MAX_RETRY_MS)
+  return msBetween(tries[0].at, now) >= wait
 }
 
 export type NextTrade =
@@ -117,15 +166,14 @@ export function nextRealTrade(
   armedAt: string,
   now: string,
 ): NextTrade | null {
+  // Real trades are switched off in settings, so there are no sales either.
+  if (!book.agreed) return null
   for (const buy of realHoldings(book)) {
     if (buy.wallet !== wallet || !buy.positionId) continue
     const planned = account.positions.find((item) => item.id === buy.positionId)
     if (!planned?.closedAt) continue
     const tries = book.trades.filter((trade) => trade.buyId === buy.id)
-    // You said no, so it is up to you now.
-    if (tries.some((trade) => trade.status === 'declined')) continue
-    if (tries.length >= MAX_SELL_TRIES) continue
-    if (tries[0] && msBetween(tries[0].at, now) < RETRY_SELL_MS) continue
+    if (!maySellAgain(tries, now)) continue
     return { side: 'sell', buy }
   }
 

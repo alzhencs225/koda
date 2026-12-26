@@ -1,24 +1,42 @@
 import {
   buyCoin,
   checkOwnBuy,
-  DEAD_LIQUIDITY_USD,
+  finishedTrades,
   firstFollow,
+  isDead,
   openPositions,
   removeFollow,
   resultOf,
   saleValue,
   saveFollow,
   sellShare,
-  STARTING_CASH_USD,
+  startOf,
   totalValue,
   withPrice,
 } from '../engine/account'
 import { cancelOrder, ordersOf, placeOrder } from '../engine/orders'
+import {
+  isWatching,
+  MAX_FALL_PCT,
+  MAX_RISE_PCT,
+  setPriceAlert,
+  toggleWatch,
+  watchedOf,
+} from '../engine/watchlist'
+import { describeAlert } from '../utils/describeAlert'
+import { PLANS, testPlan } from '../engine/replay'
+import type { PastRound } from '../engine/replay'
+import { loadPast, MOST_ROUNDS } from '../live/pastRounds'
+import { lookBack, skippedCoins } from '../engine/skips'
+import type { SkipResult } from '../engine/skips'
 import { fetchQuotes } from '../live/services'
 import { REPORT_SIZE_USD, studyWallet } from '../live/peekWallet'
-import type { Account, AppState } from '../types/koda'
+import type { Account, AppState, WatchedCoin } from '../types/koda'
+import type { MakeLink } from './links'
+import { CREDIT, REPO_URL } from '../utils/credit'
 import {
   formatPrice,
+  formatSignedPercent,
   formatSignedUsd,
   formatUsd,
   shortAddress,
@@ -37,7 +55,11 @@ export const COMMANDS = [
   { command: 'cancel', description: 'drop every order that still waits' },
   { command: 'copy', description: 'copy <wallet address> [dollars per trade]' },
   { command: 'stop', description: 'stop copying <name or address>' },
+  { command: 'alert', description: 'alert <coin address> +50% -20%, or alert <coin> off' },
+  { command: 'alerts', description: 'the prices you are waiting for' },
   { command: 'report', description: 'how good is <wallet address>?' },
+  { command: 'plans', description: 'would a stop have helped with <wallet address>?' },
+  { command: 'skips', description: 'what coins did after your rules skipped them' },
   { command: 'pause', description: 'no new buys from anyone' },
   { command: 'resume', description: 'copy everyone again' },
   { command: 'help', description: 'show this list' },
@@ -51,13 +73,16 @@ const MAX_LISTED = 15
 export interface Answer {
   /** The changed account, or the same one. */
   practice: Account
+  /** The changed watchlist. Missing when nothing changed there. */
+  watching?: WatchedCoin[]
   text: string
 }
 
 const NEED_ADDRESS = 'add a solana wallet address, 32 to 44 letters and numbers.'
 
 export function help(): string {
-  return COMMANDS.map((item) => `/${item.command}: ${item.description}`).join('\n')
+  const list = COMMANDS.map((item) => `/${item.command}: ${item.description}`)
+  return [...list, '', `${CREDIT}: ${REPO_URL}`].join('\n')
 }
 
 /** "/Sell@my_bot bonk" -> { name: 'sell', words: ['bonk'] } */
@@ -68,11 +93,11 @@ export function readCommand(text: string): { name: string; words: string[] } {
 
 function status(account: Account): string {
   const value = totalValue(account)
-  const results = account.positions.flatMap((item) => resultOf(item) ?? [])
+  const results = finishedTrades(account.positions).map((item) => item.resultUsd)
   const wins = results.filter((result) => result > 0).length
   const copying = account.follows.filter((follow) => follow.active).length
   return [
-    `paper account: ${formatUsd(value)} (${formatSignedUsd(value - STARTING_CASH_USD)})`,
+    `paper account: ${formatUsd(value)} (${formatSignedUsd(value - startOf(account))})`,
     `cash: ${formatUsd(account.cashUsd)}`,
     `open trades: ${openPositions(account).length}`,
     `finished: ${results.length === 0 ? 'none yet' : `${wins} of ${results.length} won`}`,
@@ -130,7 +155,7 @@ async function buy(account: Account, words: string[], now: string): Promise<Answ
 
   const quote = (await fetchQuotes([address]))[address]
   if (!quote) return same('no price for that coin right now, so nothing was bought.')
-  if (quote.liquidityUsd !== null && quote.liquidityUsd < DEAD_LIQUIDITY_USD) {
+  if (isDead(quote)) {
     return same('there is almost no money left in its market, so you could not sell it again.')
   }
   const coins = {
@@ -217,6 +242,87 @@ function copy(account: Account, [address = '', size]: string[]): Answer {
   }
 }
 
+function listAlerts(state: AppState): string {
+  const lines = watchedOf(state).flatMap((coin) => {
+    const levels = describeAlert(coin)
+    return levels ? [`${coin.symbol}: ${levels}`] : []
+  })
+  return lines.length === 0 ? 'no price alerts. try /alert.' : lines.join('\n')
+}
+
+async function listSkips(account: Account): Promise<Answer> {
+  const same = (text: string) => ({ practice: account, text })
+  const coins = skippedCoins(account.activity)
+  if (coins.length === 0) return same('no skipped coins to look at yet.')
+  const look = lookBack(coins, await fetchQuotes(coins.map((coin) => coin.coinId)))
+  if (!look) return same('none of those coins has a price now. many of them are probably dead.')
+  const line = ({ topic, coins: count, higher, middlePct }: SkipResult) =>
+    `${topic ?? 'all together'}: ${formatSignedPercent(middlePct)}, ${higher} of ${count} higher`
+  return same(
+    [
+      'coins your rules skipped, bought then and sold now. the middle one of each:',
+      line(look.all),
+      ...look.byRule.slice(0, MAX_LISTED).map(line),
+      ...(look.unknown > 0 ? [`${look.unknown} more without a price now.`] : []),
+    ].join('\n'),
+  )
+}
+
+/** "+50%" and "50%" are a rise, "-20%" is a fall. Null when it is neither. */
+function readMove(word: string): number | null {
+  const falls = word.startsWith('-')
+  const percent = parseAmount(word.replace(/^[+-]/, ''))
+  if (percent === null || percent <= 0) return null
+  if (percent > (falls ? MAX_FALL_PCT : MAX_RISE_PCT)) return null
+  return falls ? -percent : percent
+}
+
+const ALERT_HELP = 'try /alert ADDRESS +50% -20%, with one or both, or /alert NAME off.'
+
+/** Sets or drops a price alert. The coin joins your watchlist by itself. */
+async function setAlert(state: AppState, words: string[], now: string): Promise<Answer> {
+  const same = (text: string) => ({ practice: state.practice, text })
+  const [name = '', ...rest] = words
+  const known = watchedOf(state).filter(
+    (coin) => coin.id === name || coin.symbol.toLowerCase() === name.toLowerCase(),
+  )
+  if (known.length > 1) return same('more than one has that name. use the address.')
+  const id = known[0]?.id ?? name
+  if (!isSolanaAddress(id)) return same(ALERT_HELP)
+
+  if (rest.join().toLowerCase() === 'off') {
+    if (!known[0] || !describeAlert(known[0])) return same('there was no alert for that coin.')
+    return {
+      ...same(`no more alerts for ${known[0].symbol}.`),
+      watching: watchedOf(setPriceAlert(state, id, {})),
+    }
+  }
+  const moves = rest.map(readMove)
+  const rises = moves.filter((move) => move !== null && move > 0)
+  const falls = moves.filter((move) => move !== null && move < 0)
+  if (moves.length === 0 || moves.includes(null) || rises.length > 1 || falls.length > 1) {
+    return same(ALERT_HELP)
+  }
+
+  const quote = (await fetchQuotes([id]))[id]
+  if (!quote) return same('no price for that coin right now, so no alert was set.')
+  const { symbol, priceUsd } = quote
+  const watched = isWatching(state, id)
+    ? state
+    : toggleWatch(state, { id, symbol, priceUsd }, now)
+  if (!isWatching(watched, id)) return same('your watchlist is full. remove a coin on the website first.')
+  const levelOf = (move?: number | null) => (move ? priceUsd * (1 + move / 100) : undefined)
+  const next = setPriceAlert(watched, id, {
+    aboveUsd: levelOf(rises[0]),
+    belowUsd: levelOf(falls[0]),
+  })
+  const coin = watchedOf(next).find((item) => item.id === id)!
+  return {
+    ...same(`${symbol} is ${formatPrice(priceUsd)} now. i tell you when it is ${describeAlert(coin)}.`),
+    watching: watchedOf(next),
+  }
+}
+
 function stopCopying(account: Account, words: string[]): Answer {
   const wanted = words.join(' ').toLowerCase()
   const found = account.follows.filter(
@@ -248,7 +354,11 @@ function setActive(account: Account, active: boolean): Answer {
 }
 
 /** Reports take a while and change nothing, so they run next to the rest. */
-export async function report(rpcUrl: string, words: string[]): Promise<string> {
+export async function report(
+  rpcUrl: string,
+  words: string[],
+  link?: MakeLink,
+): Promise<string> {
   const [address = ''] = words
   if (!isSolanaAddress(address)) return NEED_ADDRESS
   try {
@@ -256,22 +366,59 @@ export async function report(rpcUrl: string, words: string[]): Promise<string> {
     if (found.rounds.length === 0) return 'no trades to judge in their last transactions.'
     return [
       `${shortAddress(address)}: ${found.verdict}`,
-      `${found.won} of ${found.finished} coins won`,
-      `copying all ${found.rounds.length} coins with $${REPORT_SIZE_USD} each: ${formatSignedUsd(found.copyUsd)}`,
+      `${found.won} of ${found.finished} trades won`,
+      `copying all ${found.rounds.length} trades with $${REPORT_SIZE_USD} each: ${formatSignedUsd(found.copyUsd)}`,
       ...found.warnings.map((warning) => `- ${warning}`),
+      ...(found.unread > 0 ? [`${found.unread} transactions could not be read, so a trade may be missing.`] : []),
       'the past does not say what comes next.',
+      ...(link ? [`open them in koda: ${link(`traders/${address}`)}`] : []),
     ].join('\n')
   } catch {
     return 'could not read that wallet right now. try again in a minute.'
   }
 }
 
+let testing = false
+
+/** Plays their newest trades again with other selling plans. Slow, like a report. */
+export async function plans(rpcUrl: string, words: string[]): Promise<string> {
+  const [address = ''] = words
+  if (!isSolanaAddress(address)) return NEED_ADDRESS
+  // Two at once would only take the few free chart requests from each other.
+  if (testing) return 'still busy with the last test. ask again when it is done.'
+  testing = true
+  try {
+    const { rounds } = await studyWallet(rpcUrl, address, { lookBack: LOOK_BACK })
+    let past: PastRound[] = []
+    await loadPast(rounds, {
+      onProgress: (found) => {
+        past = found
+      },
+      isGone: () => false,
+    })
+    if (past.length === 0) return 'no old prices that fit their trades. they may be too short for a chart.'
+    return [
+      `${shortAddress(address)}: the newest ${past.length} of at most ${MOST_ROUNDS} trades, $${REPORT_SIZE_USD} each`,
+      ...PLANS.map(({ label, targets }) => {
+        const { won, each, totalUsd } = testPlan(past, targets, REPORT_SIZE_USD)
+        return `${label}: ${formatSignedUsd(totalUsd)}, ${won} of ${each.length} won`
+      }),
+      'a plan that fits the past best is often luck.',
+    ].join('\n')
+  } catch {
+    return 'could not read that wallet right now. try again in a minute.'
+  } finally {
+    testing = false
+  }
+}
+
 /** Does what a message asks, and says what happened. */
 export async function answer(
-  { practice }: AppState,
+  state: AppState,
   text: string,
   now: string,
 ): Promise<Answer> {
+  const { practice } = state
   const { name, words } = readCommand(text)
   switch (name) {
     case 'status':
@@ -290,6 +437,12 @@ export async function answer(
       return copy(practice, words)
     case 'stop':
       return stopCopying(practice, words)
+    case 'alert':
+      return setAlert(state, words, now)
+    case 'alerts':
+      return { practice, text: listAlerts(state) }
+    case 'skips':
+      return listSkips(practice)
     case 'pause':
       return setActive(practice, false)
     case 'resume':

@@ -73,7 +73,7 @@ npm run bot
 ```
 
 Stop it with `Ctrl+C`. It saves after every check in `koda-bot.json` and goes on
-from there next time. Buys that happened while it was off are not copied.
+from there next time. Buys from more than two minutes ago are not copied.
 
 - **Changed your traders or rules?** Save a new backup and move it into the
   folder. The bot starts from the newest file.
@@ -96,7 +96,11 @@ With Telegram set up, you can write to your bot. It answers right away.
 | `/sell bonk` | Sells that coin at the current price. `/sell all` sells everything |
 | `/copy ADDRESS 20` | Copies a wallet with $20 per trade. Your rules still decide |
 | `/stop NAME` | Stops copying someone. Open trades stay |
+| `/alert ADDRESS +50% -20%` | Tells you once when the price rises or falls that far. One of the two is enough. `/alert NAME off` drops it |
+| `/alerts` | The prices you are waiting for |
 | `/report ADDRESS` | How well a wallet did, and what to watch out for |
+| `/plans ADDRESS` | What six selling plans would have made on their newest trades. Takes a minute or two |
+| `/skips` | What the coins did that your rules skipped |
 | `/pause` and `/resume` | Stops all new buys, or starts them again |
 
 This is **paper money only**. The bot has no command for real trades.
@@ -107,6 +111,13 @@ These changes are saved in `koda-bot.json`, not on the website.
 
 When two or more of your traders bought the same coin within an hour, the alert
 says so.
+
+## Price alerts
+
+In Telegram, write `/alert`. Or on the website, add a coin to your watchlist and press **alert** to choose how far
+it has to rise or fall. Save a new backup and give it to the bot, and it tells you
+within about 15 seconds of the price getting there. Each alert rings once. It never
+buys or sells anything.
 
 ## Buy it yourself from an alert
 

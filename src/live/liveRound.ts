@@ -1,5 +1,6 @@
 import {
   applyTargets,
+  missedBuy,
   openPositions,
   recordValue,
   traderBought,
@@ -10,18 +11,25 @@ import { fillOrders, ordersOf } from '../engine/orders'
 import type { Account } from '../types/koda'
 import { readTrades, SOL_MINT } from './readTrades'
 import type { WalletTrade } from './readTrades'
+import { tokenAccountOf } from './addresses'
 import {
+  fetchHeld,
   fetchMint,
   fetchQuotes,
   fetchSignatures,
   fetchTransaction,
   makerDangers,
+  TOO_BUSY,
 } from './services'
 import type { CoinQuote } from './services'
 
 /** Older buys are not copied, because the price has already moved on. */
 export const MAX_BUY_AGE_MS = 2 * 60 * 1000
 const MAX_NEW_TRANSACTIONS = 10
+/** Solana can lose track of a transaction. After this long, koda moves on. */
+const GIVE_UP_MS = 5 * 60 * 1000
+/** Selling this much of a coin counts as being out of it. */
+const NEARLY_ALL = 0.95
 
 export interface SeenTrade extends WalletTrade {
   followId: string
@@ -38,6 +46,10 @@ export interface LiveNews {
   dangers?: Record<string, string[] | null>
   /** A new transaction could not be read yet. Try again soon. */
   unread?: boolean
+  /** Some wallets could not be read. Everything else in here is still good. */
+  problem?: string
+  /** The service is down or busy, so leave it alone for a while. */
+  tired?: boolean
 }
 
 /** Limits that only count for real money. */
@@ -45,14 +57,25 @@ export interface RealLimits {
   mostUsd: number
 }
 
+/** When this many wallets in a row fail and none worked, koda stops asking. */
+const MAX_FAILURES = 3
+
 type SolPrice = () => Promise<number>
 
+interface WalletNews {
+  trades: SeenTrade[]
+  cursor?: string
+  unread?: boolean
+}
+
+/** Takes the coins you hold because of this wallet, to look for missed sales. */
 async function readWallet(
   rpcUrl: string,
   wallet: string,
   cursor: string | undefined,
+  mints: string[],
   solPrice: SolPrice,
-): Promise<{ trades: SeenTrade[]; cursor?: string; unread?: boolean }> {
+): Promise<WalletNews> {
   // The first look only marks where to start. Old trades are not copied.
   if (!cursor) {
     const [latest] = await fetchSignatures(rpcUrl, wallet, 1)
@@ -68,11 +91,18 @@ async function readWallet(
   const trades: SeenTrade[] = []
   let reached = cursor
   let unread = false
+  let mayHaveMissed = found.length >= MAX_NEW_TRANSACTIONS
   for (const { signature, err, blockTime } of found.reverse()) {
     if (!err) {
       const transaction = await fetchTransaction(rpcUrl, signature)
-      // Not ready yet. Stop here and try this one again next round.
       if (!transaction) {
+        const isOld = blockTime && Date.now() - blockTime * 1000 > GIVE_UP_MS
+        if (isOld) {
+          mayHaveMissed = true
+          reached = signature
+          continue
+        }
+        // Not ready yet. Stop here and try this one again next round.
         unread = true
         break
       }
@@ -88,7 +118,43 @@ async function readWallet(
     }
     reached = signature
   }
+  if (mayHaveMissed) {
+    trades.push(...(await findMissedSales(rpcUrl, wallet, mints, reached)))
+  }
   return { trades, cursor: reached, unread }
+}
+
+/**
+ * After a long pause, or with a very busy wallet, there is more news than koda
+ * reads, and a sale can be in the part it skipped. So it looks at the wallet
+ * itself: when a coin you copied is all gone there, that counts as a sale.
+ */
+async function findMissedSales(
+  rpcUrl: string,
+  wallet: string,
+  mints: string[],
+  signature: string,
+): Promise<SeenTrade[]> {
+  const sales: SeenTrade[] = []
+  for (const mint of mints) {
+    const facts = await fetchMint(rpcUrl, mint)
+    if (!facts) continue
+    const account = await tokenAccountOf(wallet, mint, facts.tokenProgram).catch(
+      () => null,
+    )
+    if (!account || (await fetchHeld(rpcUrl, account)) > 0n) continue
+    sales.push({
+      side: 'sell',
+      mint,
+      tokenAmount: 0,
+      paidUsd: null,
+      share: 1,
+      followId: wallet,
+      signature,
+      happenedAt: Date.now(),
+    })
+  }
+  return sales
 }
 
 /** Only new prices, to see if a trade reached one of its targets. */
@@ -99,6 +165,9 @@ export async function gatherPrices(account: Account): Promise<LiveNews> {
   const quotes = mints.size > 0 ? await fetchQuotes([...mints]) : {}
   return { trades: [], cursors: {}, quotes }
 }
+
+const reasonOf = (error: unknown) =>
+  error instanceof Error ? error.message : 'unknown error'
 
 const isFresh = (trade: SeenTrade, nowMs: number) =>
   nowMs - trade.happenedAt <= MAX_BUY_AGE_MS
@@ -118,7 +187,11 @@ async function checkMakers(rpcUrl: string, trades: SeenTrade[]) {
   return Object.fromEntries(answers)
 }
 
-/** Reads every copied wallet, then the prices of all coins that matter. */
+/**
+ * Reads every copied wallet, then the prices of all coins that matter. Prices
+ * come from another service than wallets. So when a wallet cannot be read, the
+ * others still are, and your targets still work.
+ */
 export async function gatherNews(
   account: Account,
   rpcUrl: string,
@@ -139,11 +212,36 @@ export async function gatherNews(
 
   const news: LiveNews = { trades: [], cursors: {}, quotes: {} }
   // One at a time, to be gentle on the free public connection.
+  const problems: string[] = []
+  let read = 0
   for (const { id } of wallets) {
-    const result = await readWallet(rpcUrl, id, account.cursors[id], solPrice)
-    news.trades.push(...result.trades)
-    if (result.cursor) news.cursors[id] = result.cursor
-    if (result.unread) news.unread = true
+    const copied = open.filter((item) => item.followId === id)
+    const mints = [...new Set(copied.map((item) => item.coinId))]
+    try {
+      const { trades, cursor, unread } = await readWallet(
+        rpcUrl,
+        id,
+        account.cursors[id],
+        mints,
+        solPrice,
+      )
+      // All or nothing, so the next round never counts a sale twice.
+      news.trades.push(...trades)
+      if (cursor) news.cursors[id] = cursor
+      if (unread) news.unread = true
+      read += 1
+    } catch (error) {
+      problems.push(reasonOf(error))
+      // A service that is down makes every wallet wait, and your targets too.
+      if (read === 0 && problems.length === MAX_FAILURES) break
+    }
+  }
+  if (problems.length > 0) {
+    news.problem =
+      read === 0
+        ? problems[0]
+        : `${problems.length} of ${wallets.length} wallets: ${problems[0]}`
+    news.tired = read === 0 || problems.includes(TOO_BUSY)
   }
 
   const mints = new Set([
@@ -187,7 +285,7 @@ export function applyNews(
     },
   }
 
-  for (const trade of news.trades) {
+  for (const [index, trade] of news.trades.entries()) {
     const follow = followed(trade.followId)
     if (!follow) continue
     if (trade.side === 'sell') {
@@ -195,22 +293,37 @@ export function applyNews(
       next = traderSold(next, follow, trade.mint, now, trade.signature, share)
       continue
     }
+    if (!follow.active || !isFresh(trade, new Date(now).getTime())) continue
+    const id = `${trade.signature}-${trade.mint}`
     const quote = news.quotes[trade.mint]
-    if (!quote || !follow.active) continue
-    if (!isFresh(trade, new Date(now).getTime())) continue
+    if (!quote) {
+      const buy = { id, coinId: trade.mint, signature: trade.signature }
+      next = missedBuy(next, follow, buy, now)
+      continue
+    }
+    const soldAgain = news.trades
+      .slice(index + 1)
+      .some(
+        (other) =>
+          other.side === 'sell' &&
+          other.followId === trade.followId &&
+          other.mint === trade.mint &&
+          (other.share ?? 1) >= NEARLY_ALL,
+      )
     next = traderBought(
       next,
       real
         ? { ...follow, sizeUsd: Math.min(follow.sizeUsd, real.mostUsd) }
         : follow,
       {
-        id: `${trade.signature}-${trade.mint}`,
+        id,
         coinId: trade.mint,
         traderBuyUsd: trade.paidUsd ?? trade.tokenAmount * quote.priceUsd,
         traderPriceUsd:
           trade.paidUsd === null ? null : trade.paidUsd / trade.tokenAmount,
         dangers: news.dangers?.[trade.mint],
         signature: trade.signature,
+        soldAgain,
       },
       now,
     )

@@ -9,15 +9,17 @@ import type {
   BuyFacts,
   Coin,
   Follow,
+  HoursRule,
   Order,
   Position,
   Reason,
+  RuleSet,
   Targets,
   TradeRules,
   ValuePoint,
   WatchedCoin,
 } from '../types/koda'
-import { cleanDate } from '../utils/clean'
+import { cleanDate, MAX_NUMBER } from '../utils/clean'
 import { checkRpcUrl } from '../utils/validation'
 import { vault } from './vault'
 
@@ -101,7 +103,7 @@ function fillAccount(account: unknown): unknown {
 /** Gives data from an older version the settings that did not exist yet. */
 export function fillIn(saved: unknown): unknown {
   if (!isLoose(saved)) return saved
-  const { version, practice, live } = saved
+  const { version, practice, live, ruleSets } = saved
   if (typeof version !== 'number') return saved
   if (version < OLDEST_VERSION || version > STATE_VERSION) return saved
   return {
@@ -109,6 +111,7 @@ export function fillIn(saved: unknown): unknown {
     version: STATE_VERSION,
     practice: fillAccount(practice),
     live: fillAccount(live),
+    ...(Array.isArray(ruleSets) && { ruleSets: ruleSets.map(fillAccount) }),
   }
 }
 
@@ -118,6 +121,8 @@ type Check<T> = (value: unknown) => value is T
 type Shape<T> = { [K in keyof T]-?: (value: unknown) => boolean }
 
 const MAX_TEXT = 1_000
+/** A copy that costs more than this is no practice for anything. */
+const MAX_GAP_PCT = 20
 const isText = (value: unknown) =>
   typeof value === 'string' && value.length <= MAX_TEXT
 /** Names like "constructor" exist on every object, so they are no key. */
@@ -127,7 +132,7 @@ const isKey = (value: unknown) =>
 const isTime = (value: unknown) => cleanDate(value) !== null
 const isFlag = (value: unknown) => typeof value === 'boolean'
 const isNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value)
+  typeof value === 'number' && Math.abs(value) <= MAX_NUMBER
 const isAmount = (value: unknown): value is number =>
   isNumber(value) && value >= 0
 const oneOf =
@@ -170,12 +175,19 @@ const isFollow = shape<Follow>({
   stopLossPct: isAmount,
   trailPct: optional(isAmount),
   sellHalf: optional(isFlag),
+  restProfitPct: optional(isAmount),
   maxMinutes: optional(isAmount),
+  breakEvenPct: optional(isAmount),
+  maxDayBuys: optional(isAmount),
+  maxLossUsd: optional(isAmount),
 })
 
 const isAmountRule = shape<AmountRule>({ on: isFlag, amount: isAmount })
 
-const isRules = shape<TradeRules>({
+const isHour = (value: unknown) =>
+  isAmount(value) && Number.isInteger(value) && value <= 23
+
+export const isRules = shape<TradeRules>({
   minLiquidity: isAmountRule,
   minMarketCap: isAmountRule,
   maxMarketCap: isAmountRule,
@@ -186,11 +198,18 @@ const isRules = shape<TradeRules>({
   dailyLoss: isAmountRule,
   lossStreak: isAmountRule,
   cooldown: isAmountRule,
+  maxTrades: isAmountRule,
+  maxPerCoin: isAmountRule,
+  keepCash: isAmountRule,
+  maxDayBuys: isAmountRule,
+  dayGain: isAmountRule,
+  hours: shape<HoursRule>({ on: isFlag, from: isHour, to: isHour }),
   skipRebuys: isFlag,
   skipUnsafe: isFlag,
 })
 
 const isFacts = shape<BuyFacts>({
+  priceUsd: optional(isAmount),
   liquidityUsd: orNull(isAmount),
   marketCapUsd: orNull(isAmount),
   traderBuyUsd: isAmount,
@@ -227,7 +246,9 @@ const isPosition = shape<Position>({
   stopLossPct: optional(isAmount),
   trailPct: optional(isAmount),
   sellHalf: optional(isFlag),
+  restProfitPct: optional(isAmount),
   maxMinutes: optional(isAmount),
+  breakEvenPct: optional(isAmount),
   highPriceUsd: optional(isAmount),
   halfSold: optional(isFlag),
   owedShare: optional(isAmount),
@@ -239,6 +260,8 @@ const isWatched = shape<WatchedCoin>({
   symbol: isText,
   fromUsd: isSize,
   since: isTime,
+  aboveUsd: optional(isSize),
+  belowUsd: optional(isSize),
 })
 
 const isOrder = shape<Order>({
@@ -253,7 +276,9 @@ const isOrder = shape<Order>({
     stopLossPct: isAmount,
     trailPct: optional(isAmount),
     sellHalf: optional(isFlag),
+    restProfitPct: optional(isAmount),
     maxMinutes: optional(isAmount),
+    breakEvenPct: optional(isAmount),
   }),
 })
 
@@ -278,9 +303,17 @@ const isSighting = shape<Account['sightings'][number]>({
   at: isTime,
 })
 
+const isRuleSet = shape<RuleSet>({
+  name: isText,
+  rules: isRules,
+  neverBuy: listOf(isText),
+})
+
 const isAccount = shape<Account>({
   autopilot: isFlag,
   cashUsd: isAmount,
+  startUsd: optional(isSize),
+  gapPct: optional((value) => isAmount(value) && value <= MAX_GAP_PCT),
   follows: listOf(isFollow),
   rules: isRules,
   neverBuy: listOf(isText),
@@ -301,6 +334,7 @@ export const isAppState = shape<AppState>({
   mode: oneOf('practice', 'live'),
   rpcUrl: (value) => typeof value === 'string' && checkRpcUrl(value) === null,
   watching: optional(listOf(isWatched)),
+  ruleSets: optional(listOf(isRuleSet)),
   practice: isAccount,
   live: isAccount,
 })
@@ -342,7 +376,9 @@ function repair(saved: unknown): { state: unknown; dropped: number } {
     }
     return next
   }
-  const { rpcUrl, watching } = saved
+  const { rpcUrl, watching, ruleSets } = saved
+  const sets = Array.isArray(ruleSets) ? ruleSets.filter(isRuleSet) : undefined
+  if (Array.isArray(ruleSets)) dropped += ruleSets.length - sets!.length
   const watched = Array.isArray(watching) ? watching.filter(isWatched) : undefined
   if (Array.isArray(watching)) dropped += watching.length - watched!.length
   const usable = typeof rpcUrl === 'string' && checkRpcUrl(rpcUrl) === null
@@ -350,6 +386,7 @@ function repair(saved: unknown): { state: unknown; dropped: number } {
     ...saved,
     rpcUrl: usable ? rpcUrl : '',
     watching: watched,
+    ruleSets: sets,
     practice: fix(saved.practice),
     live: fix(saved.live),
   }

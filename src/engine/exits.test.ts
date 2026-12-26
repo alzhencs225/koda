@@ -5,6 +5,7 @@ import {
   createAccount,
   openPositions,
   saveFollow,
+  setTargets,
   traderBought,
   traderSold,
 } from './account'
@@ -78,6 +79,29 @@ describe('selling half at the take profit', () => {
     expect(openPositions(account)).toEqual([])
     expect(lastReason(account).text).toContain('back at the price you paid')
     expect(account.cashUsd).toBeGreaterThan(1_000)
+  })
+
+  it('sells the other half at a second target', () => {
+    let account = buy(createAccount(), { ...settings, restProfitPct: 200 })
+    // One jump past both still takes two steps, so each half has its reason.
+    account = applyTargets(at(account, 4), later(1))
+    expect(openPositions(account)[0].sizeUsd).toBe(50)
+    account = applyTargets(at(account, 2.9), later(2))
+    expect(openPositions(account)).toHaveLength(1)
+    account = applyTargets(at(account, 3.2), later(3))
+    expect(openPositions(account)).toEqual([])
+    expect(lastReason(account).text).toBe('the other half reached your +200%')
+  })
+
+  it('listens to a new take profit after the first half was sold', () => {
+    let account = buy(createAccount(), settings)
+    account = applyTargets(at(account, 2), later(1))
+    const [left] = openPositions(account)
+    account = setTargets(account, left.id, { ...settings, sellHalf: false, takeProfitPct: 300 })
+    account = applyTargets(at(account, 3), later(2))
+    expect(openPositions(account)).toHaveLength(1)
+    account = applyTargets(at(account, 5), later(3))
+    expect(openPositions(account)).toEqual([])
   })
 
   it('sells everything when only whole sales are possible', () => {

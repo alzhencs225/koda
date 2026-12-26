@@ -330,6 +330,37 @@ export async function fetchCandles(
   return readCandles(await ask(`pools/${pool}/ohlcv/${path}&token=base`))
 }
 
+/** The bars the chart service has, in minutes, from fine to rough. */
+const BARS = [
+  { minutes: 1, path: 'minute?aggregate=1' },
+  { minutes: 5, path: 'minute?aggregate=5' },
+  { minutes: 15, path: 'minute?aggregate=15' },
+  { minutes: 60, path: 'hour?aggregate=1' },
+  { minutes: 240, path: 'hour?aggregate=4' },
+]
+const MOST_BARS = 1000
+
+/** The finest bars that reach from one moment to another in one request. */
+export function pastPath(fromMs: number, toMs: number): string {
+  const minutes = Math.max(0, toMs - fromMs) / 60_000
+  const bar =
+    BARS.find((item) => minutes / item.minutes + 2 <= MOST_BARS) ??
+    BARS[BARS.length - 1]
+  const limit = Math.min(MOST_BARS, Math.ceil(minutes / bar.minutes) + 2)
+  const before = Math.ceil(toMs / 1000) + bar.minutes * 60
+  return `${bar.path}&limit=${limit}&before_timestamp=${before}`
+}
+
+/** The prices between two moments in the past, oldest first. */
+export const fetchPast = async (
+  pool: string,
+  fromMs: number,
+  toMs: number,
+): Promise<Candle[]> =>
+  readCandles(
+    await ask(`pools/${pool}/ohlcv/${pastPath(fromMs, toMs)}&token=base`),
+  )
+
 interface Market {
   pairAddress?: string
   baseToken?: { address?: string }

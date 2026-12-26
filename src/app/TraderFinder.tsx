@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
 import TraderFace from '../components/TraderFace'
-import { saveFollow } from '../engine/account'
 import { findTraders } from '../live/findTraders'
 import type { Candidate } from '../live/findTraders'
 import { REPORT_SIZE_USD, studyWallet } from '../live/peekWallet'
 import type { WalletReport } from '../live/peekWallet'
 import { addToBoard } from '../state/board'
-import { getState, updateAccount } from '../state/store'
+import { getState } from '../state/store'
 import type { Follow, Mode } from '../types/koda'
 import { formatSignedUsd, shortAddress, toneOf } from '../utils/format'
 import CopyDialog from './CopyDialog'
-import { newFollow } from './newFollow'
+import { newFollow, startCopying } from './newFollow'
 import { ReportView } from './WalletReport'
 
 const STUDIED = 8
@@ -40,15 +39,10 @@ function rank(list: Found[]): Found[] {
 interface TraderFinderProps {
   mode: Mode
   follows: Follow[]
-  startsAutopilot?: boolean
 }
 
 /** Looks for wallets that do well today, and checks each one's past. */
-function TraderFinder({
-  mode,
-  follows,
-  startsAutopilot = false,
-}: TraderFinderProps) {
+function TraderFinder({ mode, follows }: TraderFinderProps) {
   const [found, setFound] = useState<Found[] | null>(last)
   const [run, setRun] = useState(0)
   const [failed, setFailed] = useState(false)
@@ -116,7 +110,7 @@ function TraderFinder({
       <p className="fine">
         koda looks at wallets that took money out of today's biggest risers. then
         it reads each one's past, and works out what copying them with $
-        {REPORT_SIZE_USD} per coin would have made you.
+        {REPORT_SIZE_USD} per trade would have made you.
         they were picked because today went well, so expect less from other days.
       </p>
       {failed && (
@@ -152,7 +146,7 @@ function TraderFinder({
                           ? 'could not read their past.'
                           : report.finished === 0
                             ? 'no finished trades to judge.'
-                            : `${report.won} of ${report.finished} coins won. ${report.verdict}.`}
+                            : `${report.won} of ${report.finished} trades won. ${report.verdict}.`}
                     </p>
                   </div>
                   <p className="amount">
@@ -187,7 +181,9 @@ function TraderFinder({
                     </button>
                   </div>
                 </div>
-                {reading === wallet && report && <ReportView report={report} />}
+                {reading === wallet && report && (
+                  <ReportView wallet={wallet} report={report} />
+                )}
               </li>
             )
           })}
@@ -199,13 +195,7 @@ function TraderFinder({
           follow={draft}
           isNew
           onClose={() => setDraft(null)}
-          onSave={(follow) =>
-            updateAccount(mode, (account) => ({
-              ...saveFollow(account, follow),
-              autopilot:
-                mode === 'practice' && (startsAutopilot || account.autopilot),
-            }))
-          }
+          onSave={(follow) => startCopying(mode, follow)}
         />
       )}
     </section>

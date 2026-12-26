@@ -15,7 +15,15 @@ export interface PastTrade {
   at: string
 }
 
-/** One coin, from their first buy that we saw to now. */
+/** One sale of a round, as your copy would follow it. */
+export interface RoundSale {
+  at: string
+  priceUsd: number
+  /** How much of their coins it was, from 0 to 1. */
+  share: number
+}
+
+/** One coin, from a buy until they are out of it, or until now. */
 export interface Round {
   mint: string
   symbol: string
@@ -29,6 +37,9 @@ export interface Round {
   openedAt: string
   /** Their last trade of this coin. */
   endedAt: string
+  /** The price of their first buy. */
+  entryUsd: number
+  sales: RoundSale[]
   /** What copying it would have made, in percent, after the copy gap. */
   copyPct: number
 }
@@ -36,7 +47,7 @@ export interface Round {
 export interface Report {
   /** Newest first. */
   rounds: Round[]
-  /** Coins they are out of. */
+  /** The ones they are out of. A coin they went into twice counts twice. */
   finished: number
   won: number
   profitUsd: number
@@ -47,7 +58,7 @@ export interface Report {
   /** The best coin's part of all their gains, from 0 to 1. */
   bestShare: number
   tradesPerDay: number
-  /** What you would have made with the same amount on every coin. */
+  /** What you would have made with the same amount every time. */
   copyUsd: number
   warnings: string[]
   /** Only counts warnings. It never says what you should do. */
@@ -75,12 +86,43 @@ function middle(values: number[]): number | null {
 const minutesOf = (round: Round) =>
   (Date.parse(round.endedAt) - Date.parse(round.openedAt)) / 60_000
 
-/** Follows one coin through its trades, oldest first. */
-function readRound(trades: PastTrade[], priceUsd: number | null): Round | null {
-  // Sales of coins from before our window have no known cost.
-  const start = trades.findIndex((trade) => trade.side === 'buy')
-  if (start === -1) return null
-  const seen = trades.slice(start)
+/**
+ * Cuts the trades of one coin where they were out of it and bought it again.
+ * koda copies that new buy as a new trade, so the report has to count it too.
+ */
+function splitRounds(trades: PastTrade[]): PastTrade[][] {
+  const rounds: PastTrade[][] = []
+  let held = 0
+  let bought = 0
+  let copyLeft = 0
+  for (const trade of trades) {
+    if (trade.side === 'buy') {
+      // Both, because they can have more coins than the ones we saw them buy.
+      if (held <= bought * DUST && copyLeft <= DUST) {
+        rounds.push([])
+        held = 0
+        bought = 0
+        copyLeft = 1
+      }
+      held += trade.tokenAmount
+      bought += trade.tokenAmount
+    } else {
+      const known = Math.min(trade.tokenAmount, held)
+      copyLeft *= 1 - shareOf(trade, known, held)
+      held -= known
+    }
+    // Sales of coins from before our window have no known cost.
+    rounds.at(-1)?.push(trade)
+  }
+  return rounds
+}
+
+/** How much of their coins a sale was, from 0 to 1. */
+const shareOf = (sale: PastTrade, known: number, held: number) =>
+  Math.min(1, sale.share ?? (held > 0 ? known / held : 1))
+
+/** Follows one round through its trades, oldest first. */
+function readRound(seen: PastTrade[], priceUsd: number | null): Round | null {
   // Without the money we cannot tell how it went.
   if (seen.some((trade) => trade.paidUsd === null)) return null
 
@@ -92,6 +134,7 @@ function readRound(trades: PastTrade[], priceUsd: number | null): Round | null {
   const entry = (first.paidUsd! / first.tokenAmount) * (1 + COPY_GAP)
   let copyLeft = 1
   let copyBack = 0
+  const sales: RoundSale[] = []
   for (const trade of seen) {
     const price = trade.paidUsd! / trade.tokenAmount
     if (trade.side === 'buy') {
@@ -101,10 +144,11 @@ function readRound(trades: PastTrade[], priceUsd: number | null): Round | null {
     }
     const known = Math.min(trade.tokenAmount, held)
     returnedUsd += known * price
-    const share = Math.min(1, trade.share ?? (held > 0 ? known / held : 1))
+    const share = shareOf(trade, known, held)
     copyBack += copyLeft * share * ((price * (1 - COPY_GAP)) / entry)
     copyLeft *= 1 - share
     held -= known
+    sales.push({ at: trade.at, priceUsd: price, share })
   }
   const bought = seen
     .filter((trade) => trade.side === 'buy')
@@ -120,6 +164,8 @@ function readRound(trades: PastTrade[], priceUsd: number | null): Round | null {
     left: held / bought,
     openedAt: first.at,
     endedAt: seen[seen.length - 1].at,
+    entryUsd: first.paidUsd! / first.tokenAmount,
+    sales,
     copyPct:
       (copyBack + copyLeft * ((now * (1 - COPY_GAP)) / entry) - 1) * 100,
   }
@@ -173,7 +219,11 @@ export function makeReport(
     byCoin.set(trade.mint, [...(byCoin.get(trade.mint) ?? []), trade])
   }
   const rounds = [...byCoin]
-    .flatMap(([mint, list]) => readRound(list, prices[mint] ?? null) ?? [])
+    .flatMap(([mint, list]) =>
+      splitRounds(list).flatMap(
+        (round) => readRound(round, prices[mint] ?? null) ?? [],
+      ),
+    )
     .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
 
   const finished = rounds.filter((round) => round.left < DUST)

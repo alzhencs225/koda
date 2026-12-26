@@ -1,11 +1,18 @@
 import Dialog from '../components/Dialog'
 import TraderFace from '../components/TraderFace'
-import { openPositions, resultOf, saleValue } from '../engine/account'
+import {
+  finishedTrades,
+  gapOf,
+  openPositions,
+  saleValue,
+} from '../engine/account'
+import { ownRounds } from '../engine/replay'
 import type { Account, Follow, Mode } from '../types/koda'
 import { formatSignedUsd, toneOf } from '../utils/format'
 import { describeSize } from './describeSize'
 import { finishedOf } from './finished'
 import FinishedTrades from './FinishedTrades'
+import PlanTest from './PlanTest'
 import WalletLook from './WalletLook'
 
 interface TraderDialogProps {
@@ -19,7 +26,7 @@ interface TraderDialogProps {
 function TraderDialog({ mode, account, follow, onClose }: TraderDialogProps) {
   const theirs = account.positions.filter((item) => item.followId === follow.id)
   const finished = finishedOf(theirs)
-  const results = finished.map((item) => resultOf(item) ?? 0)
+  const results = finishedTrades(theirs).map((item) => item.resultUsd)
   const total = results.reduce((sum, result) => sum + result, 0)
   const open = openPositions({ ...account, positions: theirs })
   const openChange = open.reduce(
@@ -82,6 +89,13 @@ function TraderDialog({ mode, account, follow, onClose }: TraderDialogProps) {
             </p>
           )}
           <FinishedTrades positions={finished} />
+          {finished.length > 0 && (
+            <PlanTest
+              wallet={follow.id}
+              yours
+              rounds={ownRounds(theirs, gapOf(account))}
+            />
+          )}
         </section>
         <section>
           <h3>what they did last</h3>

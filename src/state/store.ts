@@ -57,10 +57,15 @@ onVaultFail((failed) => {
 })
 
 /** Starts one account over. The other mode and the settings stay. */
-export function resetAccount(mode: Mode) {
+export function resetAccount(mode: Mode, startUsd?: number) {
   snapshot = { ...snapshot, damaged: false, dropped: 0 }
-  const fresh = mode === 'live' ? createLiveAccount() : createAccount()
-  update((state) => ({ ...state, [mode]: fresh }))
+  update((state) => {
+    if (mode === 'live') return { ...state, live: createLiveAccount() }
+    // How hard practice is stays the way you set it.
+    const { gapPct } = state.practice
+    const fresh = createAccount(startUsd)
+    return { ...state, practice: { ...fresh, ...(gapPct !== undefined && { gapPct }) } }
+  })
 }
 
 /** You read the note about things that were left out. */

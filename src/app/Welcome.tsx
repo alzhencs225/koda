@@ -26,9 +26,9 @@ function Welcome({ mode, account }: { mode: Mode; account: Account }) {
       <div className="split ways">
         <section>
           <h2>copy a wallet</h2>
-          <TraderPicker mode={mode} follows={[]} startsAutopilot />
+          <TraderPicker mode={mode} follows={[]} />
         </section>
-        <TraderFinder mode={mode} follows={[]} startsAutopilot />
+        <TraderFinder mode={mode} follows={[]} />
       </div>
       <LiveScan mode={mode} account={account} />
       {mode === 'practice' && vaultMode() === 'device' && (

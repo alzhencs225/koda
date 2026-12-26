@@ -19,6 +19,7 @@ const PRICES_MS = 5_000
 const MIN_GAP_MS = 2_000
 const RETRY_MS = 60_000
 const SCAN_MS = 120_000
+const ALERTS_MS = 15_000
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Say something only when it keeps failing, not after one hiccup. */
 const FAILURES_BEFORE_ALERT = 5
@@ -118,7 +119,7 @@ const takesOrders = Boolean(telegramToken && telegramChat)
 const walletsNow = () => koda.walletsOf(state.practice)
 const copying = state.practice.follows.filter((follow) => follow.active).length
 const scans = env.KODA_SCAN === 'on'
-if (copying === 0 && !scans && !takesOrders && !koda.needsPrices(state)) {
+if (copying === 0 && !scans && !takesOrders && !koda.needsPrices(state) && !koda.hasAlerts(state)) {
   stop('that backup has nothing to do in practice mode. copy a wallet on the website first.')
 }
 
@@ -172,8 +173,11 @@ function listenAgain() {
 /** Messages from you that still need an answer. */
 const inbox = []
 async function reply(text) {
-  for (const problem of await koda.sendAlert({ telegramToken, telegramChat }, text)) {
-    log(`! ${problem}`)
+  // Telegram refuses a message that is too long, such as a long list of traders.
+  for (const part of koda.toMessages(text.split('\n'))) {
+    for (const problem of await koda.sendAlert({ telegramToken, telegramChat }, part)) {
+      log(`! ${problem}`)
+    }
   }
 }
 if (takesOrders) {
@@ -183,7 +187,12 @@ if (takesOrders) {
     (text) => {
       const { name, words } = koda.readCommand(text)
       if (name === 'report') {
-        void koda.report(state.rpcUrl, words).then(reply)
+        void koda.report(state.rpcUrl, words, link).then(reply)
+        return
+      }
+      if (name === 'plans') {
+        void reply('getting their old prices. this takes a minute or two.')
+        void koda.plans(state.rpcUrl, words).then(reply)
         return
       }
       inbox.push(text)
@@ -197,7 +206,11 @@ async function answerAll() {
   while (inbox.length > 0) {
     try {
       const answer = await koda.answer(state, inbox.shift(), new Date().toISOString())
-      state = { ...state, practice: answer.practice }
+      state = {
+        ...state,
+        practice: answer.practice,
+        ...(answer.watching && { watching: answer.watching }),
+      }
       await save()
       await reply(answer.text)
     } catch (error) {
@@ -218,8 +231,19 @@ async function rest(ms) {
 const seen = new Set()
 let wasReady = false
 let fullAt = 0
+/** After a problem, wallets rest for a while. Prices go on. */
+let pausedUntil = 0
 let nextScan = 0
+let nextAlerts = 0
 let nextSummary = Date.now() + DAY_MS
+
+async function failed(why) {
+  failures += 1
+  log(`! ${why}`)
+  if (failures === FAILURES_BEFORE_ALERT) {
+    await tell(['koda cannot read every wallet right now. your targets still work when prices arrive, and it keeps trying.'])
+  }
+}
 
 while (running) {
   await answerAll()
@@ -230,7 +254,8 @@ while (running) {
   }
   let wait = koda.needsPrices(state) ? PRICES_MS : ROUND_MS
   try {
-    const full = nudged || Date.now() - fullAt >= ROUND_MS
+    const full =
+      Date.now() >= pausedUntil && (nudged || Date.now() - fullAt >= ROUND_MS)
     if (full) {
       nudged = false
       fullAt = Date.now()
@@ -245,16 +270,31 @@ while (running) {
     state = result.state
     if (full || result.lines.length > 0) await save()
     await tell(result.lines)
-    if (failures >= FAILURES_BEFORE_ALERT) await tell(['koda is connected again.'])
-    failures = 0
+    if (result.problem) {
+      if (result.tired) pausedUntil = Date.now() + RETRY_MS
+      await failed(result.problem)
+    } else if (full) {
+      if (failures >= FAILURES_BEFORE_ALERT) await tell(['koda is connected again.'])
+      failures = 0
+    }
   } catch (error) {
-    failures += 1
     wait = RETRY_MS
     fullAt = 0
     nudged = false
-    log(`! ${error.message}`)
-    if (failures === FAILURES_BEFORE_ALERT) {
-      await tell(['koda cannot read solana right now. it keeps trying.'])
+    await failed(error.message)
+  }
+  if (koda.hasAlerts(state) && Date.now() >= nextAlerts) {
+    nextAlerts = Date.now() + ALERTS_MS
+    try {
+      const rung = await koda.alertStep(state, link)
+      if (rung.lines.length > 0) {
+        state = rung.state
+        // Saved first, so an alert never rings twice.
+        await save()
+        await tell(rung.lines)
+      }
+    } catch (error) {
+      log(`! price alerts: ${error.message}`)
     }
   }
   if (scans && Date.now() >= nextScan) {
@@ -266,7 +306,8 @@ while (running) {
     }
   }
   if (Date.now() >= nextSummary) {
-    nextSummary += DAY_MS
+    // Not "+=", or a computer that slept for days sends them all at once.
+    nextSummary = Date.now() + DAY_MS
     await tell([`still running. paper account: ${valueNow()}.`])
   }
   // Rings during a round count too, but never faster than the shortest gap.

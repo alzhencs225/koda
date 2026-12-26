@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { REPORT_SIZE_USD, studyWallet } from '../live/peekWallet'
 import type { WalletReport as Study } from '../live/peekWallet'
+import CopyLink from '../components/CopyLink'
+import PlanTest from './PlanTest'
 import { addToBoard } from '../state/board'
 import { getState } from '../state/store'
 import {
@@ -23,7 +25,13 @@ function heldFor(minutes: number | null): string {
 }
 
 /** How well a wallet did, and what copying it would have made. */
-export function ReportView({ report }: { report: Study }) {
+export function ReportView({
+  wallet,
+  report,
+}: {
+  wallet: string
+  report: Study
+}) {
   const { rounds, finished, won, checked } = report
   if (rounds.length === 0) {
     return (
@@ -41,7 +49,7 @@ export function ReportView({ report }: { report: Study }) {
       </p>
       <dl className="facts">
         <div>
-          <dt>coins won</dt>
+          <dt>trades won</dt>
           <dd>{finished === 0 ? 'none sold yet' : `${won} of ${finished}`}</dd>
         </div>
         <div>
@@ -62,7 +70,7 @@ export function ReportView({ report }: { report: Study }) {
         </div>
       </dl>
       <p className="plan">
-        copying all {rounds.length} coins with {size} each would have made you{' '}
+        copying all {rounds.length} trades with {size} each would have made you{' '}
         <strong className={toneOf(report.copyUsd)}>
           {formatSignedUsd(report.copyUsd)}
         </strong>
@@ -76,15 +84,15 @@ export function ReportView({ report }: { report: Study }) {
           ))}
         </div>
       )}
-      <ul className="rows look-list" tabIndex={0} aria-label="coin by coin">
+      <ul className="rows look-list" tabIndex={0} aria-label="trade by trade">
         {rounds.slice(0, SHOWN).map((round) => (
-          <li key={round.mint}>
+          <li key={`${round.mint}-${round.openedAt}`}>
             <strong>{round.symbol}</strong>
             <span>
               {round.left < 0.05
                 ? 'sold'
                 : round.leftUsd === null
-                  ? 'still held, no price any more'
+                  ? 'still held, nobody buys it any more'
                   : 'still held'}
             </span>
             <b className={toneOf(round.copyPct)}>
@@ -94,10 +102,15 @@ export function ReportView({ report }: { report: Study }) {
         ))}
       </ul>
       <p className="fine">
-        from their last {checked} transactions. the copy numbers count a 1%
+        from their last {checked} transactions.
+        {report.unread > 0 &&
+          ` ${report.unread} of those could not be read, so a trade may be missing.`}{' '}
+        the copy numbers count a 1%
         worse price each way, but not your rules or targets. the past does not
         say what comes next.
       </p>
+      <PlanTest wallet={wallet} rounds={rounds} />
+      <CopyLink page={`traders/${wallet}`} label="copy a link to this trader" />
     </div>
   )
 }
@@ -141,7 +154,7 @@ function WalletReport({ address }: { address: string }) {
       </label>
     )
   }
-  return <ReportView report={report} />
+  return <ReportView wallet={address} report={report} />
 }
 
 export default WalletReport

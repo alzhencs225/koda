@@ -10,6 +10,8 @@ import {
   toneOf,
 } from '../utils/format'
 import type { PickedCoin } from './BuyDialog'
+import { describeAlert } from '../utils/describeAlert'
+import PriceAlertDialog from './PriceAlertDialog'
 
 const REFRESH_MS = 30_000
 
@@ -20,6 +22,7 @@ function Watchlist({ onOpen }: { onOpen: (coin: PickedCoin) => void }) {
   const ids = coins.map((coin) => coin.id).join()
   const [quotes, setQuotes] = useState<Record<string, CoinQuote>>({})
   const [failed, setFailed] = useState(false)
+  const [alerting, setAlerting] = useState<string | null>(null)
 
   useEffect(() => {
     if (!ids) return
@@ -44,12 +47,14 @@ function Watchlist({ onOpen }: { onOpen: (coin: PickedCoin) => void }) {
   }, [ids])
 
   if (coins.length === 0) return null
+  const alertCoin = coins.find((coin) => coin.id === alerting)
   return (
     <section>
       <h2>your watchlist</h2>
       <ul className="rows watchlist">
         {coins.map((coin) => {
           const quote = quotes[coin.id]
+          const alert = describeAlert(coin)
           const change = quote && (quote.priceUsd / coin.fromUsd - 1) * 100
           return (
             <li key={coin.id}>
@@ -58,6 +63,7 @@ function Watchlist({ onOpen }: { onOpen: (coin: PickedCoin) => void }) {
                 <p>
                   {formatPrice(coin.fromUsd)} on {formatTime(coin.since)}
                 </p>
+                {alert && <p className="alert-line">alert {alert}</p>}
               </div>
               <p className="amount">
                 {quote ? formatPrice(quote.priceUsd) : 'no price yet'}
@@ -75,6 +81,14 @@ function Watchlist({ onOpen }: { onOpen: (coin: PickedCoin) => void }) {
                   onClick={() => quote && onOpen({ id: coin.id, quote })}
                 >
                   open
+                </button>
+                <button
+                  type="button"
+                  aria-label={`${alert ? 'change the' : 'set a'} price alert for ${coin.symbol}`}
+                  disabled={!quote}
+                  onClick={() => setAlerting(coin.id)}
+                >
+                  alert
                 </button>
                 <button
                   type="button"
@@ -100,6 +114,13 @@ function Watchlist({ onOpen }: { onOpen: (coin: PickedCoin) => void }) {
         <p className="fine" role="status">
           the last price check did not work. it tries again by itself.
         </p>
+      )}
+      {alertCoin && quotes[alertCoin.id] && (
+        <PriceAlertDialog
+          coin={alertCoin}
+          priceUsd={quotes[alertCoin.id].priceUsd}
+          onClose={() => setAlerting(null)}
+        />
       )}
     </section>
   )

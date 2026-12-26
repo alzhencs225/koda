@@ -208,3 +208,33 @@ it('opens an account only with its username and words, here and elsewhere', asyn
   const odd = { ...JSON.parse(file), items: { other_site: 'v1:x' } }
   expect(third.readVaultFile(JSON.stringify(odd))).toBeNull()
 }, 20_000)
+
+it('erases everything, and writes nothing afterwards', async () => {
+  disk.other_app = 'not mine'
+  const page = await freshPage()
+  await page.openVault()
+  page.vault.setItem('koda_a', SECRET)
+  await page.eraseVault()
+  // Autopilot could still try to save before the page is gone.
+  page.vault.setItem('koda_a', SECRET)
+  await page.flushVault().catch(() => {})
+  expect(Object.keys(disk)).toEqual(['other_app'])
+  expect(keys.has('device')).toBe(false)
+})
+
+it('a second tab does not bring erased data back', async () => {
+  let tell: (event: { key: string; newValue: string | null }) => void = () => {}
+  vi.stubGlobal('addEventListener', (_name: string, listener: typeof tell) => {
+    tell = listener
+  })
+  const page = await freshPage()
+  await page.openVault()
+  page.vault.setItem('koda_a', SECRET)
+  await page.flushVault()
+  delete disk.koda_a
+  tell({ key: 'koda_a', newValue: null })
+  page.vault.setItem('koda_a', SECRET)
+  await page.flushVault().catch(() => {})
+  expect(disk).not.toHaveProperty('koda_a')
+  expect(reload).toHaveBeenCalled()
+})

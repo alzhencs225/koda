@@ -73,3 +73,21 @@ it('never pings people and never shows the secret address', async () => {
   expect(body.allowed_mentions).toEqual({ parse: [] })
   expect(problems).toEqual(['telegram could not be reached'])
 })
+
+it('tries once more when a service asks for a rest', async () => {
+  vi.useFakeTimers()
+  const answers = [429, 204, 500, 500, 401]
+  const fetcher = vi.fn(async () => new Response(null, { status: answers.shift() }))
+  vi.stubGlobal('fetch', fetcher)
+  const send = async () => {
+    const sent = sendAlert({ discordWebhook: 'https://discord.example/hook' }, 'hi')
+    await vi.runAllTimersAsync()
+    return sent
+  }
+  expect(await send()).toEqual([])
+  expect(await send()).toEqual(['discord answered 500'])
+  // A wrong address stays wrong, so it is not asked again.
+  expect(await send()).toEqual(['discord answered 401'])
+  expect(fetcher).toHaveBeenCalledTimes(5)
+  vi.useRealTimers()
+})

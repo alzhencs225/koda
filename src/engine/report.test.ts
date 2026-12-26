@@ -61,6 +61,31 @@ describe('a report', () => {
     expect(copyUsd).toBeCloseTo(100 * ((2 * 0.99) / 1.01 - 1), 6)
   })
 
+  it('counts a coin twice when they went back into it', () => {
+    const trades = [
+      trade('buy', 'a', 100, 100, 0),
+      trade('sell', 'a', 100, 200, 5, 1),
+      trade('buy', 'a', 100, 400, 60),
+      trade('sell', 'a', 100, 200, 65, 1),
+    ]
+    const report = makeReport(trades, {}, 100)
+    expect(report).toMatchObject({ finished: 2, won: 1, holdMinutes: 5 })
+    const [second, first] = report.rounds
+    expect(first.copyPct).toBeGreaterThan(90)
+    expect(second.copyPct).toBeLessThan(-50)
+    expect(report.profitUsd).toBeCloseTo(-100)
+  })
+
+  it('keeps one round while a copy would still hold some', () => {
+    const trades = [
+      trade('buy', 'a', 100, 100, 0),
+      // They had many more, so your copy sells only a tenth.
+      trade('sell', 'a', 100, 100, 5, 0.1),
+      trade('buy', 'a', 100, 100, 9),
+    ]
+    expect(makeReport(trades, { a: 1 }, 50).rounds).toHaveLength(1)
+  })
+
   it('warns about traders that a copy cannot keep up with', () => {
     const trades = Array.from({ length: 10 }, (_, i) => [
       trade('buy', `c${i}`, 10, 10, i * 60),

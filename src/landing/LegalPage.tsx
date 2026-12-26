@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react'
 import type { ReactNode } from 'react'
 import Wordmark from '../components/Wordmark'
 import SiteFooter from './SiteFooter'
+import { LICENSE_URL, NOTICE_URL } from '../utils/credit'
 import { useTitle } from '../utils/useTitle'
 
 // Written in plain words by the maker of koda, not by a lawyer. Change the date
@@ -90,7 +91,7 @@ const PRIVACY: Part[] = [
   },
   {
     title: 'see it, move it, delete it',
-    text: 'settings has a backup file with your data, and a button to start over. clearing the data of this website in your browser deletes the rest. there is no copy anywhere else.',
+    text: 'settings has a backup file with your data, a button to start over, and a button that erases everything koda saved in this browser. there is no copy anywhere else, except files you saved yourself.',
   },
   {
     title: 'questions',
@@ -136,15 +137,18 @@ const TERMS: Part[] = [
     title: 'the code',
     text: (
       <>
-        you may use, change and share it under the{' '}
-        <a
-          href="https://github.com/alzhencs225/koda/blob/main/LICENSE"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          mit license
+        koda is made by alzhencs225. you may use, change and share it for free
+        under the{' '}
+        <a href={LICENSE_URL} target="_blank" rel="noopener noreferrer">
+          agpl license, version 3
         </a>
-        . other names belong to their owners, and koda is not connected to them.
+        . if you publish your own version, or run it for others, two things are
+        required: a visible credit to alzhencs225 with a link to the original,
+        and your code under the same license. the{' '}
+        <a href={NOTICE_URL} target="_blank" rel="noopener noreferrer">
+          notice file
+        </a>{' '}
+        has the exact words. other names belong to their owners, and koda is not connected to them.
         something wrong here? {ISSUES}.
       </>
     ),

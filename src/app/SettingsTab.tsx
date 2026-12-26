@@ -1,22 +1,28 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { COPY_GAP } from '../engine/account'
 import { checkConnection } from '../live/services'
 import { resetAccount, update } from '../state/store'
-import type { Mode } from '../types/koda'
+import type { Account, Mode } from '../types/koda'
+import { NOTICE_URL, REPO_URL } from '../utils/credit'
 import { checkRpcUrl } from '../utils/validation'
 import AlertSettings from './AlertSettings'
 import Backup from './Backup'
+import EraseAll from './EraseAll'
+import KeepData from './KeepData'
 import LockSettings from './LockSettings'
+import LookSettings from './LookSettings'
+import PracticeSettings from './PracticeSettings'
+import RealSwitch from './RealSwitch'
 import WalletConnectBar from './WalletConnectBar'
 
 interface SettingsTabProps {
   mode: Mode
+  account: Account
   rpcUrl: string
 }
 
-function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
+function SettingsTab({ mode, account, rpcUrl }: SettingsTabProps) {
   const [confirming, setConfirming] = useState(false)
   const [url, setUrl] = useState(rpcUrl)
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null)
@@ -54,14 +60,25 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
       <div className="settings">
         <section>
           <h2>your {mode} account</h2>
-          <p>
-            {mode === 'live'
-              ? 'live trades with the real sol in the wallet you link. each trade opens your wallet, and autopilot is off every time you open koda.'
-              : `practice is the real solana market with a pretend $1,000. each buy costs ${COPY_GAP * 100}% extra and each sale returns ${COPY_GAP * 100}% less, because a copy always lands late. network fees are not included.`}
-          </p>
-          <button type="button" onClick={() => setConfirming(true)}>
-            {mode === 'live' ? 'start live over' : 'start practice over with $1,000'}
-          </button>
+          {mode === 'live' ? (
+            <>
+              <p>
+                live trades with the real sol in the wallet you link. each trade
+                opens your wallet, and autopilot is off every time you open koda.
+              </p>
+              <RealSwitch />
+              <button type="button" onClick={() => setConfirming(true)}>
+                start live over
+              </button>
+            </>
+          ) : (
+            <PracticeSettings account={account} />
+          )}
+        </section>
+
+        <section>
+          <h2>look, sound and keys</h2>
+          <LookSettings />
         </section>
 
         <section>
@@ -126,13 +143,42 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
             and searches go to dexscreener, charts and buyers come from
             geckoterminal, and jupiter has the coin lists and prepares real trades.
           </p>
+          <KeepData />
           <Backup />
+          <EraseAll />
+        </section>
+
+        <section>
+          <h2>koda is free and open source</h2>
+          <p>
+            no fees, no paid plan and nothing hidden. read all of the code,
+            change it, or run your own version. if you publish it, keep the
+            credit to alzhencs225 and share your code too.
+          </p>
+          <div className="list-foot">
+            <a
+              className="button"
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              read the code
+            </a>
+            <a
+              className="button"
+              href={NOTICE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              how to reuse koda
+            </a>
+          </div>
         </section>
       </div>
 
       {confirming && (
         <ConfirmDialog
-          title={`start ${mode} over?`}
+          title="start live over?"
           confirmLabel="start over"
           onClose={() => setConfirming(false)}
           onConfirm={() => {
@@ -141,10 +187,9 @@ function SettingsTab({ mode, rpcUrl }: SettingsTabProps) {
           }}
         >
           <p>
-            this removes the traders, rules, trades and history of your {mode}{' '}
-            account. it cannot be undone.
-            {mode === 'live' &&
-              ' coins in your wallet stay there, and the list of real trades stays too, so you can still sell them.'}
+            this removes the traders, rules, trades and history of your live
+            account. it cannot be undone. coins in your wallet stay there, and
+            the list of real trades stays too, so you can still sell them.
           </p>
         </ConfirmDialog>
       )}

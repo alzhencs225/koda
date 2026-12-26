@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { getPrefs } from '../state/prefs'
 import { vault } from '../state/vault'
 import type { ActivityItem, Mode } from '../types/koda'
 import { formatSignedUsd, formatUsd } from '../utils/format'
+import { playTrade } from '../utils/sound'
 
 const KEY = 'koda_alerts'
 const SUPPORTED = 'Notification' in window
@@ -15,6 +17,20 @@ function isOn(): boolean {
     )
   } catch {
     return false
+  }
+}
+
+/** A computer notification, but only while koda is in the background. */
+export function notify(title: string, body: string, tag: string) {
+  if (!document.hidden || !isOn()) return
+  try {
+    const note = new Notification(title, { body, tag })
+    note.onclick = () => {
+      window.focus()
+      note.close()
+    }
+  } catch {
+    // Phones only allow this for installed apps.
   }
 }
 
@@ -36,34 +52,32 @@ export function useAlertSwitch() {
   return { supported: SUPPORTED, on, refused, change }
 }
 
-/** Shows a computer notification for a trade while koda is in the background. */
+/**
+ * Plays a sound for a new trade, and shows a computer notification while koda
+ * is in the background. Takes the latest trade, without skipped buys.
+ */
 export function useTradeAlerts(mode: Mode, latest: ActivityItem | undefined) {
-  const seen = useRef(latest?.id)
+  const seen = useRef({ mode, id: latest?.id })
   useEffect(() => {
-    if (!latest || latest.id === seen.current) return
-    seen.current = latest.id
-    if (latest.outcome === 'skipped' || !document.hidden || !isOn()) return
+    // The other mode has its own trades. Looking at them is not news.
+    const isNews = seen.current.mode === mode && seen.current.id !== latest?.id
+    seen.current = { mode, id: latest?.id }
+    if (!latest || !isNews) return
     const sold = latest.outcome === 'sold'
-    try {
-      const note = new Notification(
-        mode === 'live'
-          ? `koda wants to ${sold ? 'sell' : 'buy'} ${latest.symbol}`
-          : `koda ${sold ? 'sold' : 'bought'} ${latest.symbol}`,
-        {
-          body: mode === 'live'
-            ? 'open your wallet to say yes or no.'
-            : sold
+    const { sound, money } = getPrefs()
+    if (sound === 'on') playTrade(sold ? 'sell' : 'buy')
+    notify(
+      mode === 'live'
+        ? `koda wants to ${sold ? 'sell' : 'buy'} ${latest.symbol}`
+        : `koda ${sold ? 'sold' : 'bought'} ${latest.symbol}`,
+      mode === 'live'
+        ? 'open your wallet to say yes or no.'
+        : money === 'blurred'
+          ? 'open koda to see how much.'
+          : sold
             ? formatSignedUsd(latest.resultUsd ?? 0)
             : `${formatUsd(latest.amountUsd)} with ${latest.traderName}`,
-          tag: 'koda-trade',
-        },
-      )
-      note.onclick = () => {
-        window.focus()
-        note.close()
-      }
-    } catch {
-      // Phones only allow this for installed apps.
-    }
+      'koda-trade',
+    )
   }, [mode, latest])
 }

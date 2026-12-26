@@ -51,9 +51,15 @@ server to keep such a key safe, so it asks you instead.
   your wallet, of the amount you asked, with the coins going to your own account,
   and nothing extra in it.
 - The quote has to be close to the market price from another service.
+- Before a buy, two services have to agree on the price of SOL, within 5%.
+- After a pause or a very busy moment, koda may not have read everything a trader
+  did. Then it looks whether they still have the coin. If it is gone, that counts as
+  a sale, also when they only moved it to another wallet.
 - Every trade is written down before it is sent and never repeated by accident. If
   koda is not sure what happened, it says so and stops.
 - What you paid and got is read from Solana afterwards, with all fees counted.
+- A trade without an answer is "not sure", and koda looks again by itself. If
+  Solana never saw it and it has expired, it counts as not sent.
 
 The code: [`realPlan.ts`](../src/engine/realPlan.ts) decides,
 [`checkSwap.ts`](../src/live/checkSwap.ts) checks, and

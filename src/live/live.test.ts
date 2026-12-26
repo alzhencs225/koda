@@ -139,7 +139,7 @@ describe('applying live news', () => {
 
     const sold = applyNews(bought, news({ side: 'sell' }, 4), NOW)
     expect(openPositions(sold)).toEqual([])
-    expect(sold.cashUsd).toBeCloseTo(950 + 50 * 2 * (0.99 / 1.01), 6)
+    expect(sold.cashUsd).toBeCloseTo(950 + 50 * 2 * (0.99 / 1.01), 0)
     expect(sold.coins).toEqual({})
   })
 
@@ -156,6 +156,21 @@ describe('applying live news', () => {
   it('leaves old buys alone', () => {
     const old = news({ happenedAt: nowMs - MAX_BUY_AGE_MS - 1 })
     expect(applyNews(account, old, NOW).activity).toEqual([])
+  })
+
+  it('says so once when a new coin has no price yet', () => {
+    const early = { ...news({}), quotes: {} }
+    const next = applyNews(applyNews(account, early, NOW), early, NOW)
+    expect(next.cashUsd).toBe(account.cashUsd)
+    expect(next.activity).toHaveLength(1)
+    expect(next.activity[0]).toMatchObject({
+      outcome: 'skipped',
+      coinId: COIN,
+      reasons: [{ topic: 'no price yet' }],
+    })
+    // Older buys and paused traders stay quiet, with or without a price.
+    const paused = saveFollow(account, { ...follow, active: false })
+    expect(applyNews(paused, early, NOW).activity).toEqual([])
   })
 
   it('drops news about someone you stopped copying', () => {

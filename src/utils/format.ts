@@ -23,6 +23,9 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 })
 
+/** 0.005 -> 0.5, without the tail that computers add. */
+export const percentOf = (share: number) => Number((share * 100).toFixed(2))
+
 /** 10000 -> "$10,000.00" */
 export function formatUsd(value: number): string {
   return usd.format(value)

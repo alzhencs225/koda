@@ -9,8 +9,8 @@ import type {
   Targets,
   ValuePoint,
 } from '../types/koda'
-import { formatCompactUsd } from '../utils/format'
-import { checkCoinRules, DEFAULT_RULES } from './rules'
+import { formatCompactUsd, shortAddress } from '../utils/format'
+import { checkCoinRules, DEFAULT_RULES, isOpenHour, showHour } from './rules'
 
 // What an account can do. Practice and live mode both use these functions.
 
@@ -41,10 +41,11 @@ export const DEAD_LIQUIDITY_USD = 100
 /** Copies smaller than this are not worth making. */
 export const MIN_COPY_USD = 1
 
-export function createAccount(): Account {
+export function createAccount(startUsd = STARTING_CASH_USD): Account {
   return {
     autopilot: false,
-    cashUsd: STARTING_CASH_USD,
+    cashUsd: startUsd,
+    ...(startUsd !== STARTING_CASH_USD && { startUsd }),
     follows: [],
     rules: DEFAULT_RULES,
     neverBuy: [],
@@ -59,6 +60,13 @@ export function createAccount(): Account {
   }
 }
 
+/** The pretend money this account began with. */
+export const startOf = (account: Account) => account.startUsd ?? STARTING_CASH_USD
+
+/** How much worse your price is than the market's, as a share. */
+export const gapOf = (account: Account) =>
+  account.gapPct === undefined ? COPY_GAP : account.gapPct / 100
+
 // ------------------------------------------------------------------ Values
 
 export function valueAt(position: Position, priceUsd: number): number {
@@ -66,9 +74,29 @@ export function valueAt(position: Position, priceUsd: number): number {
   return position.sizeUsd * (priceUsd / position.entryPriceUsd)
 }
 
+/** Half of a market is coins and half is money. A trade meets one half. */
+const oneSide = (coin: Coin) =>
+  coin.liquidityUsd === null ? Infinity : coin.liquidityUsd / 2
+
+/** Nobody can really buy or sell in a market this empty. */
+export const isDead = (coin: Pick<Coin, 'liquidityUsd'>) =>
+  coin.liquidityUsd !== null && coin.liquidityUsd < DEAD_LIQUIDITY_USD
+
+/**
+ * What a buy of this size pays per coin. It lands late, and it pushes the price
+ * up itself: a little in a big market, a lot in a small one.
+ */
+export function buyPrice(account: Account, coin: Coin, sizeUsd: number): number {
+  return coin.priceUsd * (1 + gapOf(account)) * (1 + sizeUsd / oneSide(coin))
+}
+
 function salePrice(account: Account, position: Position): number {
-  const price = account.coins[position.coinId]?.priceUsd
-  return price === undefined ? position.entryPriceUsd : price * (1 - COPY_GAP)
+  const coin = account.coins[position.coinId]
+  if (!coin) return position.entryPriceUsd
+  const price = coin.priceUsd * (1 - gapOf(account))
+  const worth = valueAt(position, price)
+  // Your own sale pushes the price down, and an empty market pays nothing.
+  return worth === 0 ? 0 : price / (1 + worth / oneSide(coin))
 }
 
 /** What selling right now would return, after the copy gap. */
@@ -93,15 +121,35 @@ export function totalValue(account: Account): number {
   )
 }
 
-/** Money lost on trades closed in the last 24 hours, or 0 when ahead. */
-export function lossToday(account: Account, now: string): number {
+/** What trades closed in the last 24 hours made or lost together. */
+export function resultToday(account: Account, now: string): number {
   const since = new Date(now).getTime() - DAY_MS
-  const result = account.positions.reduce((sum, position) => {
+  return account.positions.reduce((sum, position) => {
     if (!position.closedAt) return sum
     if (new Date(position.closedAt).getTime() < since) return sum
     return sum + (resultOf(position) ?? 0)
   }, 0)
-  return Math.max(0, -result)
+}
+
+/** Money lost on trades closed in the last 24 hours, or 0 when ahead. */
+export const lossToday = (account: Account, now: string) =>
+  Math.max(0, -resultToday(account, now))
+
+/** Copied buys in the last 24 hours, from everyone or from one trader. */
+export function copiesToday(
+  account: Account,
+  now: string,
+  followId?: string,
+): number {
+  const since = new Date(now).getTime() - DAY_MS
+  return account.positions.filter(
+    (item) =>
+      item.followId !== YOU &&
+      (followId === undefined || item.followId === followId) &&
+      // A part that was sold is not a buy of its own.
+      !item.id.includes(PART) &&
+      new Date(item.openedAt).getTime() >= since,
+  ).length
 }
 
 /** Keeps every other point of a full history, plus the first and the last. */
@@ -112,14 +160,65 @@ function thin(history: ValuePoint[]): ValuePoint[] {
   )
 }
 
-/** Losing trades in a row, newest first, from the last 24 hours. */
+/** A part that was sold is named after its trade, with this in between. */
+const PART = '~'
+export const tradeOf = (position: Position) => position.id.split(PART)[0]
+
+export interface FinishedTrade {
+  symbol: string
+  traderName: string
+  resultUsd: number
+  openedAt: string
+  /** When the last part was sold. */
+  closedAt: string
+}
+
+/** Finished trades, newest first, with the parts of one trade added up. */
+export function finishedTrades(positions: Position[]): FinishedTrade[] {
+  const trades = new Map<string, FinishedTrade>()
+  for (const item of positions) {
+    const { closedAt, openedAt } = item
+    if (!closedAt) continue
+    const known = trades.get(tradeOf(item))
+    trades.set(tradeOf(item), {
+      symbol: item.symbol,
+      traderName: item.traderName,
+      openedAt,
+      closedAt: known && known.closedAt > closedAt ? known.closedAt : closedAt,
+      resultUsd: (known?.resultUsd ?? 0) + (resultOf(item) ?? 0),
+    })
+  }
+  return [...trades.values()].sort((a, b) => b.closedAt.localeCompare(a.closedAt))
+}
+
+/**
+ * Losing trades in a row, newest first, from the last 24 hours. A trade that
+ * was sold in three parts is still one trade.
+ */
 export function losingStreak(account: Account, now: string): number {
   const since = new Date(now).getTime() - DAY_MS
-  const recent = account.positions
-    .filter(({ closedAt }) => closedAt && new Date(closedAt).getTime() >= since)
-    .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))
-  const lastGood = recent.findIndex((item) => (resultOf(item) ?? 0) >= 0)
+  const recent = finishedTrades(account.positions).filter(
+    ({ closedAt }) => new Date(closedAt).getTime() >= since,
+  )
+  const lastGood = recent.findIndex(({ resultUsd }) => resultUsd >= 0)
   return lastGood === -1 ? recent.length : lastGood
+}
+
+/** What one trader made or lost for you, open trades included. */
+export function resultWith(account: Account, followId: string): number {
+  return account.positions
+    .filter((item) => item.followId === followId)
+    .reduce(
+      (sum, item) =>
+        sum + (resultOf(item) ?? saleValue(account, item) - item.sizeUsd),
+      0,
+    )
+}
+
+/** True once a trader cost you what you allowed. No new buys after that. */
+export function hasLostEnough(account: Account, follow: Follow): boolean {
+  const most = follow.maxLossUsd ?? 0
+  return most > 0 && resultWith(account, follow.id) <= -most
 }
 
 export function recordValue(account: Account, now: string): Account {
@@ -192,6 +291,28 @@ export function sellPosition(
   )
 }
 
+/** Closes a trade for $0, when its coin has no price any more. */
+export function writeOff(account: Account, positionId: string, now: string): Account {
+  const position = account.positions.find((item) => item.id === positionId)
+  if (!position || position.closedAt) return account
+  const { coinId, symbol } = position
+  const known = account.coins[coinId]
+  const gone: Coin = {
+    symbol,
+    priceUsd: known?.priceUsd ?? position.entryPriceUsd,
+    liquidityUsd: 0,
+    marketCapUsd: null,
+    trail: known?.trail ?? [],
+  }
+  const closed = sellPosition(
+    { ...account, coins: { ...account.coins, [coinId]: gone } },
+    positionId,
+    now,
+    'nobody trades it any more, so you counted it as lost',
+  )
+  return { ...closed, coins: account.coins }
+}
+
 /** Sells a share of a position, from 0 to 1. The rest stays open. */
 export function sellShare(
   account: Account,
@@ -213,10 +334,14 @@ export function sellShare(
   }
 
   // The sold part becomes its own trade, so its result is counted right.
-  const parts = account.positions.filter((item) =>
-    item.id.startsWith(`${positionId}~`),
-  ).length
-  const part = { ...position, id: `${positionId}~${parts + 1}`, sizeUsd: soldUsd }
+  // Old parts can be dropped from the list, so counting them is not enough.
+  const start = positionId + PART
+  const last = account.positions.reduce(
+    (most, { id }) =>
+      id.startsWith(start) ? Math.max(most, Number(id.slice(start.length))) : most,
+    0,
+  )
+  const part = { ...position, id: `${start}${last + 1}`, sizeUsd: soldUsd }
   const positions = account.positions.flatMap((item) =>
     item.id === positionId ? [{ ...item, sizeUsd: restUsd }, part] : [item],
   )
@@ -231,7 +356,9 @@ export function targetsOf(account: Account, position: Position): Targets {
     stopLossPct: position.stopLossPct ?? follow?.stopLossPct ?? 0,
     trailPct: position.trailPct ?? follow?.trailPct ?? 0,
     sellHalf: position.sellHalf ?? follow?.sellHalf ?? false,
+    restProfitPct: position.restProfitPct ?? follow?.restProfitPct ?? 0,
     maxMinutes: position.maxMinutes ?? follow?.maxMinutes ?? 0,
+    breakEvenPct: position.breakEvenPct ?? follow?.breakEvenPct ?? 0,
   }
 }
 
@@ -274,10 +401,16 @@ function targetReached(
   now: string,
 ): Reached | null {
   const targets = targetsOf(account, position)
-  const { stopLossPct, trailPct = 0, maxMinutes = 0 } = targets
+  const { stopLossPct, trailPct = 0, maxMinutes = 0, breakEvenPct = 0 } = targets
   const change = (saleValue(account, position) / position.sizeUsd - 1) * 100
   // Half was already sold at the target, so the other half may run past it.
   const takeProfitPct = position.halfSold ? 0 : targets.takeProfitPct
+  // Without halves any more, your take profit is meant for all that is left.
+  const rest = targets.sellHalf ? targets.restProfitPct : targets.takeProfitPct
+  const restProfitPct = position.halfSold ? (rest ?? 0) : 0
+  if (restProfitPct > 0 && change >= restProfitPct) {
+    return { reason: `the other half reached your +${restProfitPct}%` }
+  }
   if (takeProfitPct > 0 && change >= takeProfitPct) {
     return {
       reason: `reached your +${takeProfitPct}% take profit`,
@@ -292,6 +425,14 @@ function targetReached(
   }
   const price = account.coins[position.coinId]?.priceUsd
   const high = position.highPriceUsd
+  if (breakEvenPct > 0 && high && change <= 0) {
+    const best = valueAt(position, high * (1 - gapOf(account)))
+    if (best >= position.sizeUsd * (1 + breakEvenPct / 100)) {
+      return {
+        reason: `was up ${breakEvenPct}%, so it was sold before it became a loss`,
+      }
+    }
+  }
   if (trailPct > 0 && price !== undefined && high) {
     if (price <= high * (1 - trailPct / 100)) {
       return { reason: `fell ${trailPct}% from its highest price` }
@@ -420,6 +561,7 @@ function withSighting(
 /** Every reason to skip this buy: coin rules first, then account limits. */
 function reasonsToSkip(
   account: Account,
+  follow: Follow,
   coinId: string,
   facts: BuyFacts,
   size: number,
@@ -478,6 +620,65 @@ function reasonsToSkip(
       })
     }
   }
+  if (rules.maxTrades.on && open.length >= rules.maxTrades.amount) {
+    reasons.push({
+      topic: 'too many trades',
+      text: `you already have ${open.length} trades open`,
+    })
+  }
+  if (rules.maxPerCoin.on) {
+    const inCoin = open
+      .filter((item) => item.coinId === coinId)
+      .reduce((sum, item) => sum + item.sizeUsd, 0)
+    if (inCoin + size > rules.maxPerCoin.amount) {
+      const limit = formatCompactUsd(rules.maxPerCoin.amount)
+      reasons.push({
+        topic: 'coin limit',
+        text: `it would pass your ${limit} limit for one coin`,
+      })
+    }
+  }
+  if (rules.keepCash.on && account.cashUsd - size < rules.keepCash.amount) {
+    reasons.push({
+      topic: 'cash kept back',
+      text: `it would touch the ${formatCompactUsd(rules.keepCash.amount)} you keep in cash`,
+    })
+  }
+  if (
+    rules.maxDayBuys.on &&
+    copiesToday(account, now) >= rules.maxDayBuys.amount
+  ) {
+    reasons.push({
+      topic: 'enough for today',
+      text: `you already copied ${rules.maxDayBuys.amount} buys in 24 hours`,
+    })
+  }
+  const most = follow.maxDayBuys ?? 0
+  if (most > 0 && copiesToday(account, now, follow.id) >= most) {
+    reasons.push({
+      topic: 'enough from them',
+      text: `you already copied ${most} of ${follow.name}'s buys in 24 hours`,
+    })
+  }
+  if (hasLostEnough(account, follow)) {
+    reasons.push({
+      topic: 'lost enough with them',
+      text: `you lost ${formatCompactUsd(follow.maxLossUsd ?? 0)} or more with ${follow.name}`,
+    })
+  }
+  if (rules.dayGain.on && resultToday(account, now) >= rules.dayGain.amount) {
+    reasons.push({
+      topic: 'good day',
+      text: `you made ${formatCompactUsd(rules.dayGain.amount)} today, your stop for a good day`,
+    })
+  }
+  if (rules.hours.on && !isOpenHour(rules.hours, now)) {
+    const { from, to } = rules.hours
+    reasons.push({
+      topic: 'outside your hours',
+      text: `you only buy from ${showHour(from)} to ${showHour(to)}`,
+    })
+  }
   if (
     rules.dailyLoss.on &&
     lossToday(account, now) >= rules.dailyLoss.amount
@@ -495,6 +696,12 @@ function reasonsToSkip(
     reasons.push({
       topic: 'losing streak',
       text: `you had ${rules.lossStreak.amount} losing trades in a row`,
+    })
+  }
+  if (isDead(coins[coinId])) {
+    reasons.push({
+      topic: 'empty market',
+      text: 'there is almost no money left in its market',
     })
   }
   if (size < MIN_COPY_USD) {
@@ -519,6 +726,8 @@ export interface TraderBuy {
   /** What the maker of the coin can still do. Null when it is unknown. */
   dangers?: string[] | null
   signature?: string
+  /** They sold it again before koda could copy the buy. */
+  soldAgain?: boolean
 }
 
 /** The trader bought a coin that is already in account.coins. */
@@ -530,13 +739,15 @@ export function traderBought(
 ): Account {
   const coin = before.coins[buy.coinId]
   const activityId = `buy-${buy.id}`
-  if (!coin || before.activity.some((item) => item.id === activityId)) {
-    return before
-  }
+  const isKnown =
+    before.activity.some((item) => item.id === activityId) ||
+    before.positions.some((item) => item.id === buy.id)
+  if (!coin || isKnown) return before
   const account = withSighting(before, follow.id, buy.coinId, now)
   const size = copySize(account, follow, buy.traderBuyUsd)
 
   const facts: BuyFacts = {
+    priceUsd: coin.priceUsd,
     liquidityUsd: coin.liquidityUsd,
     marketCapUsd: coin.marketCapUsd,
     traderBuyUsd: buy.traderBuyUsd,
@@ -547,11 +758,18 @@ export function traderBought(
   }
   const skipped = reasonsToSkip(
     account,
+    follow,
     buy.coinId,
     facts,
     size,
     now,
   )
+  if (buy.soldAgain) {
+    skipped.unshift({
+      topic: 'already sold',
+      text: `${follow.name} sold it again right away`,
+    })
+  }
   const copied = skipped.length === 0
   const next = addActivity(account, {
     id: activityId,
@@ -577,13 +795,36 @@ export function traderBought(
     symbol: coin.symbol,
     openedAt: now,
     sizeUsd: size,
-    entryPriceUsd: coin.priceUsd * (1 + COPY_GAP),
+    entryPriceUsd: buyPrice(account, coin, size),
+    highPriceUsd: coin.priceUsd,
   }
   return {
     ...next,
     cashUsd: next.cashUsd - size,
     positions: [position, ...next.positions],
   }
+}
+
+/** Says so when a buy cannot be copied, because no service has a price yet. */
+export function missedBuy(
+  account: Account,
+  follow: Follow,
+  { id, coinId, signature }: Pick<TraderBuy, 'id' | 'coinId' | 'signature'>,
+  now: string,
+): Account {
+  const activityId = `buy-${id}`
+  if (account.activity.some((item) => item.id === activityId)) return account
+  return addActivity(account, {
+    id: activityId,
+    at: now,
+    outcome: 'skipped',
+    traderName: follow.name,
+    symbol: shortAddress(coinId),
+    amountUsd: 0,
+    reasons: [{ topic: 'no price yet', text: 'this coin has no price yet' }],
+    coinId,
+    signature,
+  })
 }
 
 /** Why you cannot buy for this amount, or null when you can. */
@@ -606,7 +847,7 @@ export function buyCoin(
   why = 'you picked this one',
 ): Account {
   const coin = account.coins[coinId]
-  if (!coin || checkOwnBuy(account, sizeUsd)) return account
+  if (!coin || isDead(coin) || checkOwnBuy(account, sizeUsd)) return account
 
   const position: Position = {
     id,
@@ -616,7 +857,8 @@ export function buyCoin(
     symbol: coin.symbol,
     openedAt: now,
     sizeUsd,
-    entryPriceUsd: coin.priceUsd * (1 + COPY_GAP),
+    entryPriceUsd: buyPrice(account, coin, sizeUsd),
+    highPriceUsd: coin.priceUsd,
     ...targets,
   }
   return addActivity(
