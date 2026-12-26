@@ -227,13 +227,8 @@ or Jupiter.
 
 ## How it was made
 
-I made the plan for koda. I decided what it should do and how it should look.
-Then I used [Claude Code](https://claude.com/claude-code) to build it and write
-the code. I typed some of the website text and styles myself.
-
-I picked [mofo.gg](https://mofo.gg), a copy trading bot for Telegram, to compare
-koda with, and researched it with Claude Code. No code, text or images were taken
-from it.
+I planned koda and its architecture. I had [Claude Code](https://claude.com/claude-code)
+build it and write the code.
 
 ## License
 
